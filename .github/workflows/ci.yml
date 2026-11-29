@@ -17,6 +17,9 @@ env:
   # actually build or link against it, which fails `mix deps.compile exla`.
   XLA_TARGET: cpu
   EXLA_CPU_ONLY: 'true'
+  # YAAS Settings
+  YOKE_CLOUD_ENDPOINT: https://oeditus.com
+  YOKE_CLOUD_TOKEN: ${{ secrets.YOKE_CLOUD_TOKEN }}
 
 jobs:
   deps:
