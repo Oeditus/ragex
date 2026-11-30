@@ -182,7 +182,7 @@ defmodule Ragex.Analyzers.MetaASTExtractor do
   defp walk({:function_call, meta, args}, ctx, acc) when is_list(meta) and is_list(args) do
     name_str = meta |> Keyword.get(:name, "unknown") |> coerce_name()
     line = Keyword.get(meta, :line, 0)
-    call_arity = length(args)
+    call_arity = call_arity(args, name_str)
 
     {to_module, to_function} = resolve_call_target(meta, name_str, ctx.language)
 
@@ -268,18 +268,42 @@ defmodule Ragex.Analyzers.MetaASTExtractor do
     Enum.map_reduce(list, acc, fn node, acc -> walk(node, ctx, acc) end)
   end
 
-  # Split "Module.func" into {module, :func}.
-  # Handles dotted names like "Enum.map", "MyApp.Repo.get", and bare "func".
+  # Computes the true argument count of a `:function_call`.
+  #
+  # In C++ MetaAST (Metastatic 0.47+), a method call `obj.foo(a, b)` or
+  # `ptr->foo(a, b)` prepends `{:attribute_access, [attribute: "foo", ...], [recv]}`
+  # as the first child ahead of the actual arguments. That receiver-callee node
+  # is not an argument and must not inflate `to_arity`.
+  defp call_arity([{:attribute_access, ameta, _} | rest], name_str) when is_list(ameta) do
+    if Keyword.get(ameta, :attribute) == name_str do
+      length(rest)
+    else
+      length(rest) + 1
+    end
+  end
+
+  defp call_arity(args, _name_str), do: length(args)
+
+  # Split "Module.func" or "Namespace::func" into {module, :func}.
+  # Handles dotted names like "Enum.map", "MyApp.Repo.get", C++ scope-qualified
+  # names like "Math::add" / "a::b::c", and bare "func".
   # Module part is normalized according to language conventions.
   defp split_call_name(name, language) when is_binary(name) do
-    case String.split(name, ".") do
-      [single] ->
-        {nil, safe_to_atom(single)}
-
-      parts ->
+    cond do
+      String.contains?(name, ".") ->
+        parts = String.split(name, ".")
         func = List.last(parts)
         mod = parts |> Enum.drop(-1) |> Enum.join(".")
         {normalize_module_name(mod, language), safe_to_atom(func)}
+
+      String.contains?(name, "::") ->
+        parts = String.split(name, "::")
+        func = List.last(parts)
+        mod = parts |> Enum.drop(-1) |> Enum.join("::")
+        {normalize_module_name(mod, language), safe_to_atom(func)}
+
+      true ->
+        {nil, safe_to_atom(name)}
     end
   end
 

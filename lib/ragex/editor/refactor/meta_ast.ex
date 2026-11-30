@@ -155,16 +155,18 @@ defmodule Ragex.Editor.Refactor.MetaAST do
     end
   end
 
-  # Rename function_call nodes (bare calls and qualified calls)
+  # Rename function_call nodes (bare calls, qualified calls, and method calls)
   #
   # `:name` is a display string only -- since Metastatic 0.44 Ruby carries the
-  # receiver of a qualified call in `:receiver`, and since Metastatic 0.45
+  # receiver of a qualified call in `:receiver`, since Metastatic 0.45
   # JavaScript/TypeScript carries a non-bare callee (such as a `member_access`
-  # chain) in `:callee`, which `FromMeta` reifies in preference to `:name`.
+  # chain) in `:callee`, and since Metastatic 0.47 C++ represents method calls
+  # (`obj.foo(x)` / `ptr->foo(x)`) by prepending `{:attribute_access,
+  # [attribute: "foo", ...], [recv]}` ahead of the call arguments (which
+  # `Cpp.FromMeta` checks against `:name`).
   # Renaming therefore rewrites the trailing segment of `:name`, updates the
-  # property segment of a `member_access` `:callee` when present, and leaves
-  # `:receiver` untouched (rewriting it would move the call to a different
-  # object).
+  # property segment of a `member_access` `:callee` or leading C++
+  # `:attribute_access` when present, and leaves `:receiver` untouched.
   defp rename_fn_pre(
          {:function_call, meta, args},
          old_name,
@@ -173,13 +175,15 @@ defmodule Ragex.Editor.Refactor.MetaAST do
          _target_module
        ) do
     call_name = Keyword.get(meta, :name, "")
-    call_arity = length(args)
+    call_arity = call_arity(args, bare_name(call_name))
 
     if bare_name(call_name) == old_name and arity_matches?(call_arity, target_arity) do
       meta =
         meta
         |> Keyword.put(:name, requalify(call_name, new_name))
         |> maybe_rename_callee_property(old_name, new_name)
+
+      args = maybe_rename_method_attribute(args, old_name, new_name)
 
       {:function_call, meta, args}
     else
@@ -214,7 +218,7 @@ defmodule Ragex.Editor.Refactor.MetaAST do
 
   # -- Module rename helpers --
 
-  # Rename container (module/class) nodes
+  # Rename container (module/class/struct/namespace) nodes
   defp rename_mod_pre({:container, meta, body}, old_name, new_name) do
     name = Keyword.get(meta, :name)
 
@@ -222,6 +226,22 @@ defmodule Ragex.Editor.Refactor.MetaAST do
       {:container, Keyword.put(meta, :name, new_name), body}
     else
       {:container, meta, body}
+    end
+  end
+
+  # Rename C++ constructors and destructors when renaming their enclosing class/struct.
+  defp rename_mod_pre({:function_def, meta, body}, old_name, new_name) do
+    name = Keyword.get(meta, :name)
+
+    cond do
+      Keyword.get(meta, :constructor) == true and name == old_name ->
+        {:function_def, Keyword.put(meta, :name, new_name), body}
+
+      name == "~" <> old_name ->
+        {:function_def, Keyword.put(meta, :name, "~" <> new_name), body}
+
+      true ->
+        {:function_def, meta, body}
     end
   end
 
@@ -256,11 +276,25 @@ defmodule Ragex.Editor.Refactor.MetaAST do
         suffix = String.slice(call_name, String.length(old_name)..-1//1)
         {:function_call, Keyword.put(meta, :name, new_name <> suffix), args}
 
+      String.starts_with?(call_name, old_name <> "::") ->
+        suffix = String.slice(call_name, String.length(old_name)..-1//1)
+        {:function_call, Keyword.put(meta, :name, new_name <> suffix), args}
+
       Keyword.get(meta, :constructor) == true and call_name == old_name ->
         {:function_call, Keyword.put(meta, :name, new_name), args}
 
       true ->
         {:function_call, meta, args}
+    end
+  end
+
+  # Rename C++ scope-qualified identifiers (`OldNs::VAL`, `OldEnum::Item`).
+  defp rename_mod_pre({:variable, meta, name}, old_name, new_name) when is_binary(name) do
+    if String.starts_with?(name, old_name <> "::") do
+      suffix = String.slice(name, String.length(old_name)..-1//1)
+      {:variable, meta, new_name <> suffix}
+    else
+      {:variable, meta, name}
     end
   end
 
@@ -339,15 +373,53 @@ defmodule Ragex.Editor.Refactor.MetaAST do
 
   defp rename_export_entry(entry, _old_name, _new_name, _target_arity), do: entry
 
-  # The trailing segment of a possibly-qualified display name.
-  defp bare_name(name) when is_binary(name), do: name |> String.split(".") |> List.last()
+  defp call_arity([{:attribute_access, ameta, _} | rest], bare_call_name) when is_list(ameta) do
+    if Keyword.get(ameta, :attribute) == bare_call_name do
+      length(rest)
+    else
+      length(rest) + 1
+    end
+  end
+
+  defp call_arity(args, _bare_call_name), do: length(args)
+
+  defp maybe_rename_method_attribute(
+         [{:attribute_access, ameta, receiver} | rest],
+         old_name,
+         new_name
+       )
+       when is_list(ameta) do
+    if Keyword.get(ameta, :attribute) == old_name do
+      [{:attribute_access, Keyword.put(ameta, :attribute, new_name), receiver} | rest]
+    else
+      [{:attribute_access, ameta, receiver} | rest]
+    end
+  end
+
+  defp maybe_rename_method_attribute(args, _old_name, _new_name), do: args
+
+  # The trailing segment of a possibly-qualified display name (`Mod.fn` or `Ns::fn`).
+  defp bare_name(name) when is_binary(name) do
+    cond do
+      String.contains?(name, ".") -> name |> String.split(".") |> List.last()
+      String.contains?(name, "::") -> name |> String.split("::") |> List.last()
+      true -> name
+    end
+  end
+
   defp bare_name(name), do: name
 
   # Replaces the trailing segment of a display name, keeping any qualifier.
   defp requalify(name, new_name) when is_binary(name) do
-    case String.split(name, ".") do
-      [_bare] -> new_name
-      parts -> parts |> Enum.drop(-1) |> Kernel.++([new_name]) |> Enum.join(".")
+    cond do
+      String.contains?(name, ".") ->
+        name |> String.split(".") |> Enum.drop(-1) |> Kernel.++([new_name]) |> Enum.join(".")
+
+      String.contains?(name, "::") ->
+        name |> String.split("::") |> Enum.drop(-1) |> Kernel.++([new_name]) |> Enum.join("::")
+
+      true ->
+        new_name
     end
   end
 

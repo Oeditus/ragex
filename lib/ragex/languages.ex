@@ -65,6 +65,7 @@ defmodule Ragex.Languages do
     typescript: Ragex.Editor.Validators.Javascript,
     java: Ragex.Editor.Validators.Java,
     rust: Ragex.Editor.Validators.Rust,
+    cpp: Ragex.Editor.Validators.Cpp,
     cure: Ragex.Editor.Validators.Cure,
     agda: Ragex.Editor.Validators.Agda,
     markdown: Ragex.Editor.Validators.Markdown

@@ -175,6 +175,14 @@ defmodule Ragex.Editor.Formatter do
     end
   end
 
+  defp detect_formatter(:cpp, _path) do
+    if command_exists?("clang-format") do
+      {"clang-format", ["-i"], []}
+    else
+      nil
+    end
+  end
+
   defp detect_formatter(_language, _path), do: nil
 
   defp run_formatter(command, args, path, opts) do

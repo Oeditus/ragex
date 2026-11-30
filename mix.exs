@@ -148,28 +148,28 @@ defmodule Ragex.MixProject do
       # so `LOCAL_METASTATIC=1` can point it at the sibling checkout during
       # development.
       #
-      # 0.45.0 is the floor: it standardizes all 18 adapters around
-      # `Metastatic.Adapter.available?/1` and `@behaviour Metastatic.Adapter.Bridge`,
-      # completes `Erlang.FromMeta` and `Erlang.unparse/1` for full Erlang forms
-      # (unlocking `Ragex.Editor.Refactor` for `.erl` files), moves JS/TS
-      # `:function_call` callees out of `children` into `:callee` metadata so
-      # `children` holds only call arguments and normalizes JS/TS arrays/objects
-      # to `:list`/`:map`, moves Ruby `:assignment` scope onto the target
-      # `:variable`, and adds Python `:yield` and Agda `:block` reification.
+      # 0.47.0 is the floor: it adds the first-class C++ adapter
+      # (`Metastatic.Adapters.Cpp`, libclang subprocess bridge + in-process
+      # `FromMeta` unparser covering `.cpp`/`.cxx`/`.cc`/`.hpp`/`.hxx`/`.ipp`/
+      # `.hh`/`.h`) and extends `Elixir.FromMeta` for cross-language containers
+      # (`:struct`, `:class`, `:namespace`, `:enum`, `:union`), loops, and
+      # augmented assignments.
       #
-      # Earlier floors folded into this one: 0.44.0 sharpened the Ruby provider
-      # (`:receiver` metadata on qualified calls, `:ensure` on node meta,
-      # `FromMeta` clauses for `case/when`, `begin/rescue/ensure`, mixins);
-      # 0.43.0 added the Go adapter, first-class JavaScript/TypeScript M2
-      # conformance (`:param` metadata on `:function_def`/`:lambda`), first-class
-      # Python support, LFE and real-world Haskell support; 0.43.2 added
-      # up-to-date Cure support.
+      # Earlier floors folded into this one: 0.46.0 relicensed Metastatic to
+      # MIT; 0.45.0 standardized all adapters around
+      # `Metastatic.Adapter.available?/1` and `@behaviour Metastatic.Adapter.Bridge`,
+      # completed `Erlang.FromMeta` and `Erlang.unparse/1` for full Erlang forms
+      # (unlocking `Ragex.Editor.Refactor` for `.erl` files), moved JS/TS
+      # `:function_call` callees out of `children` into `:callee` metadata and
+      # normalized JS/TS arrays/objects to `:list`/`:map`; 0.44.0 sharpened the
+      # Ruby provider (`:receiver` metadata, `FromMeta` clauses); 0.43.0 added
+      # Go, JS/TS M2 conformance, Python, LFE and Haskell; 0.43.2 added Cure.
       case {hex_profile?(), System.get_env("LOCAL_METASTATIC")} do
         {false, value} when not is_nil(value) ->
           {:metastatic, path: "../metastatic", override: true}
 
         _ ->
-          {:metastatic, "~> 0.45"}
+          {:metastatic, "~> 0.47"}
       end,
       # LFE toolchain (`lfe_scan`, `lfe_io`, `lfe_comp`), which is *not* part
       # of OTP. `Metastatic.Adapters.Lfe` reaches it in-process and degrades to
@@ -533,6 +533,7 @@ defmodule Ragex.MixProject do
         Ragex.Editor.Undo,
         Ragex.Editor.ValidationAI,
         Ragex.Editor.Validators.Agda,
+        Ragex.Editor.Validators.Cpp,
         Ragex.Editor.Validators.Cure,
         Ragex.Editor.Validators.Elixir,
         Ragex.Editor.Validators.Erlang,

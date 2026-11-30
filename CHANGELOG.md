@@ -89,6 +89,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   over it; Elixir/Erlang stay in-process, and Agda/Cure keep their custom
   callbacks. Behaviour is unchanged.
 
+- **Aligned with `metastatic` 0.47 (C++ adapter).** Dependency floor bumped
+  from `~> 0.45` to `~> 0.47` (both `mix.lock` and `mix.hex.lock` updated):
+  - **C++ editor validator & formatter.** Added `Ragex.Editor.Validators.Cpp`
+    (syntax-only validation via `clang++`/`g++`/`c++` honoring
+    `config :metastatic, :cpp_include_paths`, registered in `Ragex.Languages`
+    for `:cpp`) and `clang-format` detection in `Ragex.Editor.Formatter`.
+  - **C++ MetaAST extraction.** `Ragex.Analyzers.MetaASTExtractor` now computes
+    exact call arities for C++ method calls (where `Cpp.ToMeta` prepends a
+    matching `{:attribute_access, [attribute: name], [receiver]}` node ahead of
+    call arguments) and splits `::`-qualified call names (`Namespace::fn`).
+  - **C++ MetaAST refactoring.** `Ragex.Editor.Refactor.MetaAST` keeps leading
+    `:attribute_access` attributes in sync with `:name` when renaming C++
+    methods (so `Cpp.FromMeta` reifies `obj.new_name(...)` / `ptr->new_name(...)`
+    rather than falling back to a free call), handles `::`-qualified calls and
+    identifiers, and updates constructors/destructors when renaming a class or
+    struct.
+
 - **Aligned with `metastatic` 0.45.** Dependency floor bumped from `~> 0.44` to
   `~> 0.45` (both `mix.lock` and `mix.hex.lock` updated):
   - **Erlang refactoring enabled.** `metastatic` 0.45 completed

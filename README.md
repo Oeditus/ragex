@@ -1170,6 +1170,7 @@ Everything that’s supported by [`metastatic`](https://metastatic.hexdocs.pm)
 | Language | Atom Identifier | Extensions | Adapter Module | Parser Strategy |
 |----------|-----------------|------------|----------------|-----------------|
 | Agda | `:agda` | `.agda`, `.lagda` | `agda.ex` | Subprocess Agda parser bridge (`priv/parsers/agda`) |
+| C++ | `:cpp` | `.cpp`, `.cxx`, `.cc`, `.hpp`, `.hxx`, `.ipp`, `.hh`, `.h` | `cpp.ex` | Subprocess libclang bridge (`priv/parsers/cpp`) with in-process unparser |
 | Cure | `:cure` | `.cure` | `cure.ex` | In-process BEAM modules with subprocess fallback |
 | Elixir | `:elixir` | `.ex`, `.exs` | `elixir.ex` | Native Elixir `Code.string_to_quoted/2` |
 | Erlang | `:erlang` | `.erl`, `.hrl` | `erlang.ex` | Native BEAM `:erl_scan` and `:erl_parse` (round-trips via `:erl_pp`) |
@@ -1210,4 +1211,14 @@ carry non-bare callees in `:callee` metadata with only arguments in `children`,
 so refactoring updates `:callee` alongside `:name` and call arity matches the
 actual argument count. Adapter toolchain availability is exposed uniformly via
 `Ragex.Languages.available?/1` and `Ragex.LanguageSupport.available?/1`.
+
+**C++ first-class support.** Since `metastatic` 0.47 C++ (`.cpp`, `.cxx`,
+`.cc`, `.hpp`, `.hxx`, `.ipp`, `.hh`, `.h`) is parsed through the libclang
+bridge (`Metastatic.Adapters.Cpp`) and reified back to source in-process.
+Ragex extracts accurate method call arities and `::`-qualified targets,
+refactors C++ free functions, methods, classes/structs/namespaces
+(including constructors, destructors, and `::`-qualified references), validates
+syntax via `clang++`/`g++`/`c++` (`Ragex.Editor.Validators.Cpp`), and formats
+with `clang-format` when installed. Pure C (`.c`) remains handled by SCIP
+(`:c_cpp` / `scip-clang`).
 

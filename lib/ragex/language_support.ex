@@ -19,6 +19,7 @@ defmodule Ragex.LanguageSupport do
   - `:java` -- `.java`
   - `:rust` -- `.rs`
   - `:go` -- `.go`
+  - `:cpp` -- `.cpp`, `.cxx`, `.cc`, `.hpp`, `.hxx`, `.ipp`, `.hh`, `.h`
   - `:sql` -- `.sql`
   - `:cure` -- `.cure`
   - `:agda` -- `.agda`, `.lagda`
@@ -52,6 +53,13 @@ defmodule Ragex.LanguageSupport do
   and `Erlang.unparse/1` prints full Erlang forms, making `Ragex.Editor.Refactor`
   usable on `.erl` files as well. Adapter toolchain availability can be probed
   uniformly via `available?/1` (backed by `Metastatic.Adapter.available?/1`).
+
+  C++ is a first-class Metastatic language since Metastatic 0.47
+  (`Metastatic.Adapters.Cpp`, libclang subprocess bridge with an in-process
+  `FromMeta` unparser). `Ragex.Editor.Validators.Cpp` provides syntax-only
+  validation via `clang++`/`g++`/`c++`, and `MetaASTExtractor` /
+  `Refactor.MetaAST` handle C++ method-call `:attribute_access` receivers,
+  `::`-qualified calls, and class constructors/destructors.
 
   ## Usage
 

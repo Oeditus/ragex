@@ -50,6 +50,8 @@ defmodule Ragex.LanguagesTest do
       assert Languages.validator(:elixir) == Ragex.Editor.Validators.Elixir
       assert Languages.validator(:python) == Ragex.Editor.Validators.Python
       assert Languages.validator(:ruby) == Ragex.Editor.Validators.Ruby
+      assert Languages.validator(:rust) == Ragex.Editor.Validators.Rust
+      assert Languages.validator(:cpp) == Ragex.Editor.Validators.Cpp
       assert Languages.validator(:agda) == Ragex.Editor.Validators.Agda
     end
 
@@ -172,6 +174,12 @@ defmodule Ragex.LanguagesTest do
       # detectable, so it moved out of this contract's scope.
       assert Languages.detect_language("a.rs") == :rust
     end
+
+    test "cpp extensions are detected (Metastatic 0.47)" do
+      for ext <- [".cpp", ".cxx", ".cc", ".hpp", ".hxx", ".ipp", ".hh", ".h"] do
+        assert Languages.detect_language("sample#{ext}") == :cpp
+      end
+    end
   end
 
   describe "documentation languages" do
@@ -196,6 +204,8 @@ defmodule Ragex.LanguagesTest do
       # `.rs` and `.go` are Metastatic extensions now; `.c` remains SCIP-only.
       assert ".rs" in exts
       assert ".go" in exts
+      assert ".cpp" in exts
+      assert ".hpp" in exts
       refute ".c" in exts
     end
 
