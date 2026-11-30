@@ -104,7 +104,7 @@ Ragex uses an ETS/dllb-backed Knowledge Graph with native Erlang graph algorithm
 | **Native Languages** | 6 (Elixir, Erlang, Ruby, Python, JS/TS) | 1 (Elixir; rest via SCIP) |
 | **Runtime Engine** | BEAM (Elixir/OTP 27+) | CPython 3.10+ |
 | **Embeddings** | Bumblebee (local GPU / Nx) | Ollama (optional) |
-| **License** | GPL-3.0 | MIT |
+| **License** | MIT | MIT |
 
 ---
 

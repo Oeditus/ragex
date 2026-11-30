@@ -290,4 +290,4 @@ nvim --headless -u editors/nvim/tests/minimal_init.lua -l editors/nvim/tests/smo
 
 ## License
 
-GPL-3.0 (matches the Ragex project).
+MIT (matches the Ragex project).

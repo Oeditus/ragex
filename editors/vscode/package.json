@@ -4,7 +4,7 @@
   "description": "Hybrid RAG for multi-language codebases — semantic search, knowledge-graph navigation, refactoring and AI Q&A powered by the Ragex MCP server.",
   "version": "0.1.0",
   "publisher": "oeditus",
-  "license": "GPL-3.0",
+  "license": "MIT",
   "engines": {
     "vscode": "^1.90.0"
   },

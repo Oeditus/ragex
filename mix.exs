@@ -12,7 +12,7 @@ defmodule Ragex.MixProject do
   use Mix.Project
 
   @app :ragex
-  @version "0.47.0"
+  @version "0.48.0"
   @source_url "https://github.com/Oeditus/ragex"
 
   def project do
@@ -277,7 +277,7 @@ defmodule Ragex.MixProject do
         examples/product_cart/README.md
         examples/product_cart/DEMO.md
       ),
-      licenses: ["GPL-3.0", "CC-BY-SA-4.0"],
+      licenses: ["MIT"],
       maintainers: ["Aleksei Matiushkin"],
       links: %{
         "GitHub" => @source_url,

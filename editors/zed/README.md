@@ -150,4 +150,4 @@ first.
 
 ## License
 
-GPL-3.0 (matches the Ragex project).
+MIT (matches the Ragex project).
