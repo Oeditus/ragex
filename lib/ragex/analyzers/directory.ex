@@ -110,6 +110,11 @@ defmodule Ragex.Analyzers.Directory do
         {file_paths, []}
       end
 
+    # Skip files whose language has neither an available Metastatic parser
+    # toolchain nor a native fallback analyzer (checked once per language).
+    {files_to_analyze, unavailable_files} = filter_analyzable_files(files_to_analyze)
+    skipped_files = skipped_files ++ unavailable_files
+
     if notify do
       notify_progress("analysis_start", %{
         total: length(file_paths),
@@ -450,6 +455,46 @@ defmodule Ragex.Analyzers.Directory do
         {:unchanged, _} -> false
       end
     end)
+  end
+
+  defp filter_analyzable_files([]), do: {[], []}
+
+  defp filter_analyzable_files(file_paths) do
+    availability =
+      file_paths
+      |> Enum.map(&Ragex.LanguageSupport.detect_language/1)
+      |> Enum.uniq()
+      |> Map.new(fn lang -> {lang, language_analyzable?(lang)} end)
+
+    {analyzable, unavailable} =
+      Enum.split_with(file_paths, fn path ->
+        Map.get(availability, Ragex.LanguageSupport.detect_language(path), false)
+      end)
+
+    if unavailable != [] do
+      unavailable
+      |> Enum.group_by(&Ragex.LanguageSupport.detect_language/1)
+      |> Enum.each(fn {lang, files} ->
+        Logger.info(
+          "Skipping #{length(files)} #{inspect(lang)} file(s): parser toolchain unavailable"
+        )
+      end)
+    end
+
+    {analyzable, unavailable}
+  end
+
+  defp language_analyzable?(language) do
+    cond do
+      Ragex.Languages.native_analyzer(language) != nil ->
+        true
+
+      language == :cure ->
+        Ragex.Languages.available?(:cure) or Ragex.Cure.Loader.find_executable() != nil
+
+      true ->
+        Ragex.Languages.available?(language)
+    end
   end
 
   defp analyze_and_store_file(file_path, opts) do

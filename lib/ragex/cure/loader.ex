@@ -62,15 +62,16 @@ defmodule Ragex.Cure.Loader do
 
   @doc """
   Loads the given `{filename, binary}` entries (as returned by
-  `:zip.extract/2` with `:memory`), skipping non-beam files and any module that
-  is already loaded or available on the code path.
+  `:zip.extract/2` with `:memory`), keeping only Cure's own beams
+  (`cure/ebin/*.beam`), skipping NIF-loading modules and any module that is
+  already loaded or available on the code path.
 
   Returns the list of modules that were loaded.
   """
   @spec load_beams([{charlist() | String.t(), binary()}]) :: [module()]
   def load_beams(files) when is_list(files) do
     files
-    |> Enum.filter(fn {filename, _data} -> beam_file?(filename) end)
+    |> Enum.filter(fn {filename, _data} -> cure_beam_file?(filename) end)
     |> Enum.flat_map(&load_beam/1)
   end
 
@@ -214,23 +215,47 @@ defmodule Ragex.Cure.Loader do
     _ -> false
   end
 
-  defp beam_file?(filename), do: filename |> to_string() |> String.ends_with?(".beam")
+  # Only load beams from the `:cure` application itself (`cure/ebin/*.beam` or
+  # `cure-<vsn>/ebin/*.beam`). The escript archive also bundles transitive
+  # dependencies (such as `lazy_html`, `mdex_native`, `phoenix`, etc.) whose
+  # OTP applications are not loaded in the host VM; loading their NIF modules
+  # triggers `@on_load` failures on `:code.priv_dir/1`.
+  defp cure_beam_file?(filename) do
+    path = to_string(filename)
+
+    String.ends_with?(path, ".beam") and
+      (String.starts_with?(path, "cure/ebin/") or
+         Regex.match?(~r/^cure-[^\/]+\/ebin\//, path))
+  end
 
   defp load_beam({filename, data}) do
     filename = to_string(filename)
     module = filename |> Path.basename(".beam") |> String.to_atom()
 
-    if available?(module) do
-      []
-    else
-      case :code.load_binary(module, String.to_charlist(filename), data) do
-        {:module, ^module} ->
-          [module]
+    cond do
+      available?(module) ->
+        []
 
-        {:error, reason} ->
-          Logger.debug("Skipped Cure beam #{filename}: #{inspect(reason)}")
-          []
-      end
+      nif_beam?(data) ->
+        Logger.debug("Skipped NIF Cure beam #{filename}")
+        []
+
+      true ->
+        case :code.load_binary(module, String.to_charlist(filename), data) do
+          {:module, ^module} ->
+            [module]
+
+          {:error, reason} ->
+            Logger.debug("Skipped Cure beam #{filename}: #{inspect(reason)}")
+            []
+        end
+    end
+  end
+
+  defp nif_beam?(data) when is_binary(data) do
+    case :beam_lib.chunks(data, [:imports]) do
+      {:ok, {_mod, [imports: imports]}} -> {:erlang, :load_nif, 2} in imports
+      _ -> false
     end
   end
 

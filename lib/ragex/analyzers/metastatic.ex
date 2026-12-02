@@ -48,10 +48,14 @@ defmodule Ragex.Analyzers.Metastatic do
         |> ensure_document_entity(file_path, language)
 
       {:error, reason} ->
-        Logger.warning(
-          "Metastatic parsing failed for #{file_path}: #{inspect(reason)}. " <>
-            "Falling back to native analyzer."
-        )
+        if Ragex.Languages.native_analyzer(language) do
+          Logger.warning(
+            "Metastatic parsing failed for #{file_path}: #{inspect(reason)}. " <>
+              "Falling back to native analyzer."
+          )
+        else
+          Logger.warning("Metastatic parsing failed for #{file_path}: #{inspect(reason)}")
+        end
 
         fallback_analyze(source, file_path, language)
     end

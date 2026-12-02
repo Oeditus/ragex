@@ -112,5 +112,35 @@ defmodule Ragex.Analyzers.DirectoryTest do
       assert error.file == slow_file
       assert match?({:task_exit, :timeout}, error.reason)
     end
+
+    test "skips files whose language has no available parser or fallback analyzer", %{
+      tmp_dir: tmp_dir
+    } do
+      if not Ragex.Languages.available?(:cpp) do
+        good_file = Path.join(tmp_dir, "good.ex")
+        header_file = Path.join(tmp_dir, "parser.h")
+
+        File.write!(good_file, """
+        defmodule GoodCppSibling do
+          def ok, do: :ok
+        end
+        """)
+
+        File.write!(header_file, "typedef struct { int x; } Foo;\n")
+
+        assert {:ok, summary} =
+                 Directory.analyze_files([good_file, header_file],
+                   notify: false,
+                   incremental: false,
+                   generate_embeddings: false
+                 )
+
+        assert summary.total == 2
+        assert summary.analyzed == 1
+        assert summary.skipped == 1
+        assert summary.success == 1
+        assert summary.errors == 0
+      end
+    end
   end
 end

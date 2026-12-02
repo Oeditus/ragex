@@ -36,6 +36,48 @@ defmodule Ragex.Cure.LoaderTest do
     test "skips entries that are not beam files" do
       assert [] = Loader.load_beams([{~c"cure/priv/std/option.cure", "mod Option"}])
     end
+
+    test "skips beams from bundled dependency apps (such as lazy_html)" do
+      [{module, binary}] =
+        Code.compile_string(
+          "defmodule Ragex.Cure.LoaderTest.ForeignDep do\n  def ok, do: :ok\nend"
+        )
+
+      :code.purge(module)
+      :code.delete(module)
+      :code.purge(module)
+
+      on_exit(fn ->
+        :code.purge(module)
+        :code.delete(module)
+        :code.purge(module)
+      end)
+
+      assert [] = Loader.load_beams([{~c"lazy_html/ebin/#{module}.beam", binary}])
+      assert :code.is_loaded(module) == false
+    end
+
+    test "skips Cure beams that call :erlang.load_nif/2" do
+      [{module, binary}] =
+        Code.compile_string("""
+        defmodule Ragex.Cure.LoaderTest.NifStub do
+          def init, do: :erlang.load_nif(~c"nonexistent", 0)
+        end
+        """)
+
+      :code.purge(module)
+      :code.delete(module)
+      :code.purge(module)
+
+      on_exit(fn ->
+        :code.purge(module)
+        :code.delete(module)
+        :code.purge(module)
+      end)
+
+      assert [] = Loader.load_beams([{~c"cure/ebin/#{module}.beam", binary}])
+      assert :code.is_loaded(module) == false
+    end
   end
 
   describe "find_executable/0" do
