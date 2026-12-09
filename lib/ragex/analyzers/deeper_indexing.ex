@@ -281,8 +281,24 @@ defmodule Ragex.Analyzers.DeeperIndexing do
     Enum.sort_by(line_comments ++ block_comments, &elem(&1, 0))
   end
 
+  # Cure supports `#` line comments, `##` doc comments, and v0.37+ fenced
+  # `### ... ###` doc blocks. Extract fenced blocks first (so their interior
+  # lines are preserved even without leading `#`) and then line comments on
+  # lines outside fenced blocks.
   def extract_comments(source, :cure) do
-    extract_line_comments(source, ~r/^\s*#+\s*(.*)$/)
+    {fenced, fenced_lines} = extract_cure_fenced_docs(source)
+
+    non_fenced_source =
+      source
+      |> String.split("\n")
+      |> Enum.with_index(1)
+      |> Enum.map_join("\n", fn {line, num} ->
+        if MapSet.member?(fenced_lines, num), do: "", else: line
+      end)
+
+    line_comments = extract_line_comments(non_fenced_source, ~r/^\s*#+\s*(.*)$/)
+
+    Enum.sort_by(fenced ++ line_comments, &elem(&1, 0))
   end
 
   # LFE comments start with `;`, and by convention the number of leading
@@ -320,6 +336,34 @@ defmodule Ragex.Analyzers.DeeperIndexing do
   end
 
   def extract_comments(_source, _language), do: []
+
+  defp extract_cure_fenced_docs(source) do
+    lines = String.split(source, "\n") |> Enum.with_index(1)
+
+    {blocks, fenced_lines, _state} =
+      Enum.reduce(lines, {[], MapSet.new(), :outside}, fn {line, line_num},
+                                                          {blocks, seen, state} ->
+        trimmed = String.trim(line)
+
+        case {state, trimmed == "###"} do
+          {:outside, true} ->
+            {blocks, MapSet.put(seen, line_num), {:inside, line_num, []}}
+
+          {{:inside, start_line, acc_lines}, true} ->
+            text = acc_lines |> Enum.reverse() |> Enum.join("\n") |> String.trim()
+            new_blocks = if text != "", do: [{start_line, text} | blocks], else: blocks
+            {new_blocks, MapSet.put(seen, line_num), :outside}
+
+          {{:inside, start_line, acc_lines}, false} ->
+            {blocks, MapSet.put(seen, line_num), {:inside, start_line, [line | acc_lines]}}
+
+          {:outside, false} ->
+            {blocks, seen, :outside}
+        end
+      end)
+
+    {Enum.reverse(blocks), fenced_lines}
+  end
 
   defp extract_line_comments(source, regex) do
     source

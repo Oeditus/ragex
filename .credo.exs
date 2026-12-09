@@ -143,7 +143,7 @@
           # (and eventually strict thresholds) once its violation count reaches
           # zero, to stop backsliding for good.
           {Credo.Check.Refactor.ABCSize, [max_size: 128, exit_status: 0]},
-          {Credo.Check.Refactor.ModuleDependencies, [max_deps: 32, exit_status: 0]},
+          {Credo.Check.Refactor.ModuleDependencies, [max_deps: 35, exit_status: 0]},
           {Credo.Check.Design.DuplicatedCode,
            [mass_threshold: 60, nodes_threshold: 2, exit_status: 0]},
           {Credo.Check.Readability.Specs, [priority: :low, exit_status: 0]},

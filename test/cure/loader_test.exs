@@ -3,8 +3,7 @@ defmodule Ragex.Cure.LoaderTest do
 
   alias Ragex.Cure.Loader
 
-  # The Cure toolchain is not installed in CI; see `--exclude cure` in
-  # .github/workflows/ci.yml.
+  # Runs by default in CI (via `cure-lang/setup-cure@v1`).
   @moduletag :cure
 
   describe "load_beams/1" do

@@ -148,15 +148,18 @@ defmodule Ragex.MixProject do
       # so `LOCAL_METASTATIC=1` can point it at the sibling checkout during
       # development.
       #
-      # 0.47.0 is the floor: it adds the first-class C++ adapter
-      # (`Metastatic.Adapters.Cpp`, libclang subprocess bridge + in-process
-      # `FromMeta` unparser covering `.cpp`/`.cxx`/`.cc`/`.hpp`/`.hxx`/`.ipp`/
-      # `.hh`/`.h`) and extends `Elixir.FromMeta` for cross-language containers
-      # (`:struct`, `:class`, `:namespace`, `:enum`, `:union`), loops, and
-      # augmented assignments.
+      # 0.48.0 is the floor: it aligns `Metastatic.Adapters.Cure` (ToMeta and
+      # FromMeta) with Cure v0.37-v0.40 (fenced/line `:doc_comment` nodes,
+      # `const`/`local const`, `termination_by`/`decreasing_by`, `obtain`,
+      # `conv lhs/rhs`, `induction ... generalizing`, stacked decorators,
+      # graded/implicit parameters, `public use`, `opaque type`, `let..in`,
+      # operator placeholder lambdas, destructuring parameters, and lossless
+      # `:computed_use` distillation).
       #
-      # Earlier floors folded into this one: 0.46.0 relicensed Metastatic to
-      # MIT; 0.45.0 standardized all adapters around
+      # Earlier floors folded into this one: 0.47.0 added the first-class C++
+      # adapter (`Metastatic.Adapters.Cpp`, libclang subprocess bridge +
+      # in-process `FromMeta` unparser) and extended `Elixir.FromMeta`; 0.46.0
+      # relicensed Metastatic to MIT; 0.45.0 standardized all adapters around
       # `Metastatic.Adapter.available?/1` and `@behaviour Metastatic.Adapter.Bridge`,
       # completed `Erlang.FromMeta` and `Erlang.unparse/1` for full Erlang forms
       # (unlocking `Ragex.Editor.Refactor` for `.erl` files), moved JS/TS
@@ -169,7 +172,7 @@ defmodule Ragex.MixProject do
           {:metastatic, path: "../metastatic", override: true}
 
         _ ->
-          {:metastatic, "~> 0.47"}
+          {:metastatic, "~> 0.48"}
       end,
       # LFE toolchain (`lfe_scan`, `lfe_io`, `lfe_comp`), which is *not* part
       # of OTP. `Metastatic.Adapters.Lfe` reaches it in-process and degrades to
@@ -400,6 +403,7 @@ defmodule Ragex.MixProject do
         Ragex.Plugins.CodeQuality,
         Ragex.Plugins.GitArchaeology,
         Ragex.Plugins.GraphAnalytics,
+        Ragex.Plugins.Languages.Cure,
         Ragex.Plugins.Languages.Elixir,
         Ragex.Plugins.Languages.Elixir.Muex,
         Ragex.Plugins.Languages.Elixir.Propwise,

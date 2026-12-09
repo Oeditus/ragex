@@ -5,6 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Default Cure language plugin (`Ragex.Plugins.Languages.Cure`).** Registered
+  in `Ragex.Plugin.Registry`'s `@default_plugins` so all Cure-specific tools are
+  allowed by default: exposes all 8 `Cure.MCP.Server` tools (`compile_cure`,
+  `parse_cure`, `type_check_cure`, `validate_syntax`, `get_syntax_help`,
+  `get_stdlib_docs`, `get_proof_state`, `try_tactic`) plus `cure_doctor`.
+- **CI Cure test coverage.** Added `cure-lang/setup-cure@v1` to the main test
+  job in `.github/workflows/ci.yml` and removed `--exclude cure`.
+
+### Changed
+
+- **Aligned with `metastatic` 0.48 (Cure v0.37–v0.40).** Dependency floor bumped
+  from `~> 0.47` to `~> 0.48` (both `mix.lock` and `mix.hex.lock` updated):
+  - **Cure MetaAST extraction.** `Ragex.Analyzers.MetaASTExtractor` now extracts
+    real line numbers from `:cure_source_info`, preserves `:doc` (line `##` and
+    fenced `### ... ###`) and `:const`/`:effects` metadata, walks multi-clause
+    `:clauses`/`:where`/`:termination_by`/`:decreasing_by` subtrees, and expands
+    multi-use `use Std.{Io, String, List}` imports.
+  - **Cure MetaAST refactoring.** `Ragex.Editor.Refactor.MetaAST` loads Cure via
+    `Ragex.Cure.Loader.ensure_loaded/0` before parsing and transforms references
+    inside `:clauses`, `:where`, `:termination_by`, `:decreasing_by`, and
+    multi-use `:import` items.
+  - **Cure deeper indexing & formatting.** `Ragex.Analyzers.DeeperIndexing` now
+    extracts fenced `### ... ###` doc blocks alongside `#`/`##` comments, and
+    `Ragex.Editor.Formatter` resolves the `cure` binary via
+    `Ragex.Cure.Loader.find_executable/0`.
+  - **MCP tool language enums.** `Ragex.MCP.Handlers.Tools` now derives its
+    language schema enums dynamically from `Ragex.Languages.supported_languages/0`,
+    allowing `"cure"` (and every other supported language) by default.
+
 ## [0.48.0] - 2026-11-30
 
 ### Changed

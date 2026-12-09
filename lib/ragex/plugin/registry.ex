@@ -15,7 +15,8 @@ defmodule Ragex.Plugin.Registry do
     Ragex.Plugins.MetaCredo,
     Ragex.Plugins.Prisma,
     Ragex.Plugins.URLAnalyzer,
-    Ragex.Plugins.Languages.Elixir
+    Ragex.Plugins.Languages.Elixir,
+    Ragex.Plugins.Languages.Cure
   ]
 
   # Client API

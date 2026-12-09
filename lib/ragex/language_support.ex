@@ -61,6 +61,15 @@ defmodule Ragex.LanguageSupport do
   `Refactor.MetaAST` handle C++ method-call `:attribute_access` receivers,
   `::`-qualified calls, and class constructors/destructors.
 
+  Cure is aligned with Cure v0.40.0 via Metastatic 0.48 (`Metastatic.Adapters.Cure`),
+  supporting lossless round-tripping of Cure v0.37-v0.40 syntax (`const`/`local const`,
+  `termination_by`/`decreasing_by`, `obtain`, `conv lhs/rhs`, `induction ... generalizing`,
+  fenced `### ... ###` doc comments, stacked decorators, graded/implicit parameters,
+  `public use`, multi-use `use Std.{...}`, operator placeholder lambdas, and destructuring
+  parameters). `Ragex.Plugins.Languages.Cure` is registered by default and exposes
+  Cure's 8 MCP tools (`compile_cure`, `parse_cure`, `type_check_cure`, `validate_syntax`,
+  `get_syntax_help`, `get_stdlib_docs`, `get_proof_state`, `try_tactic`) plus `cure_doctor`.
+
   ## Usage
 
       alias Ragex.LanguageSupport

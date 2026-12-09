@@ -122,14 +122,15 @@ defmodule Ragex.Analyzers.MetaASTExtractor do
   defp walk({:container, meta, body}, ctx, acc) when is_list(meta) and is_list(body) do
     raw_name = Keyword.get(meta, :name, "unknown")
     name = normalize_module_name(raw_name, ctx.language)
-    line = Keyword.get(meta, :line, 0)
+    line = node_line(meta)
     container_type = Keyword.get(meta, :container_type, :module)
+    doc = Keyword.get(meta, :doc)
 
     mod_entry = %{
       name: name,
       file: ctx.file,
       line: line,
-      doc: nil,
+      doc: doc,
       metadata: %{container_type: container_type}
     }
 
@@ -145,8 +146,9 @@ defmodule Ragex.Analyzers.MetaASTExtractor do
     name_str = meta |> Keyword.get(:name, "unknown") |> coerce_name()
     params = Keyword.get(meta, :params, [])
     visibility = Keyword.get(meta, :visibility, :public)
-    line = Keyword.get(meta, :line, 0)
+    line = node_line(meta)
     arity = length(params)
+    doc = Keyword.get(meta, :doc)
 
     # A singleton definition (`def self.list`, `def Foo.bar`) is a method of
     # the *receiver*, not of the enclosing container. Metastatic 0.44 carries
@@ -155,15 +157,20 @@ defmodule Ragex.Analyzers.MetaASTExtractor do
     module = container_for_function(meta, ctx.container, ctx.language)
     func_atom = safe_to_atom(qualified_function_name(name_str, meta))
 
+    func_metadata =
+      %{params: extract_param_names(params)}
+      |> maybe_put_meta(:const, Keyword.get(meta, :const))
+      |> maybe_put_meta(:effects, Keyword.get(meta, :effects))
+
     func_entry = %{
       name: func_atom,
       arity: arity,
       module: module,
       file: ctx.file,
       line: line,
-      doc: nil,
+      doc: doc,
       visibility: visibility,
-      metadata: %{params: extract_param_names(params)}
+      metadata: func_metadata
     }
 
     acc = %{acc | functions: [func_entry | acc.functions]}
@@ -174,14 +181,16 @@ defmodule Ragex.Analyzers.MetaASTExtractor do
         arity: arity
     }
 
-    # Walk body with function context
+    # Walk body and Cure v0.37-v0.40 metadata subtrees (`:clauses`, `:where`,
+    # `:termination_by`, `:decreasing_by`) with function context.
     {body, acc} = walk_list(body, inner_ctx, acc)
+    acc = walk_function_meta(meta, inner_ctx, acc)
     {{:function_def, meta, body}, acc}
   end
 
   defp walk({:function_call, meta, args}, ctx, acc) when is_list(meta) and is_list(args) do
     name_str = meta |> Keyword.get(:name, "unknown") |> coerce_name()
-    line = Keyword.get(meta, :line, 0)
+    line = node_line(meta)
     call_arity = call_arity(args, name_str)
 
     {to_module, to_function} = resolve_call_target(meta, name_str, ctx.language)
@@ -211,14 +220,21 @@ defmodule Ragex.Analyzers.MetaASTExtractor do
   defp walk({:import, meta, children}, ctx, acc) when is_list(meta) do
     source = Keyword.get(meta, :source) || Keyword.get(meta, :module, "unknown")
     import_type = Keyword.get(meta, :import_type, :import)
+    from_module = ctx.container || normalize_module_name("top_level", ctx.language)
+    items = Keyword.get(meta, :items, [])
 
-    import_entry = %{
-      from_module: ctx.container || normalize_module_name("top_level", ctx.language),
-      to_module: normalize_module_name(source, ctx.language),
-      type: import_type
-    }
+    targets = expand_import_targets(source, items, ctx.language)
 
-    acc = %{acc | imports: [import_entry | acc.imports]}
+    new_imports =
+      Enum.map(targets, fn target ->
+        %{
+          from_module: from_module,
+          to_module: normalize_module_name(target, ctx.language),
+          type: import_type
+        }
+      end)
+
+    acc = %{acc | imports: Enum.reverse(new_imports) ++ acc.imports}
     {{:import, meta, children}, acc}
   end
 
@@ -227,7 +243,7 @@ defmodule Ragex.Analyzers.MetaASTExtractor do
     mod = Keyword.get(meta, :module, "unknown")
     id = Keyword.get(meta, :id, "unknown")
     kind = Keyword.get(meta, :kind, :worker)
-    line = Keyword.get(meta, :line, 0)
+    line = node_line(meta)
 
     call_entry = %{
       from_module: ctx.container || "top_level",
@@ -267,6 +283,83 @@ defmodule Ragex.Analyzers.MetaASTExtractor do
   defp walk_list(list, ctx, acc) do
     Enum.map_reduce(list, acc, fn node, acc -> walk(node, ctx, acc) end)
   end
+
+  # Extracts line numbers from `:line` or Cure's `:cure_source_info` span.
+  defp node_line(meta) when is_list(meta) do
+    case Keyword.get(meta, :line) do
+      line when is_integer(line) and line > 0 ->
+        line
+
+      _ ->
+        case Keyword.get(meta, :cure_source_info) do
+          %{whole: %{start_line: line}} when is_integer(line) and line > 0 -> line
+          _ -> 0
+        end
+    end
+  end
+
+  defp maybe_put_meta(map, _key, nil), do: map
+  defp maybe_put_meta(map, _key, []), do: map
+  defp maybe_put_meta(map, key, val), do: Map.put(map, key, val)
+
+  # Walks Cure v0.37-v0.40 `:function_def` metadata subtrees that hold code:
+  # multi-clause `:clauses` (`%{guard: ..., body: [...]}`), `:where` helper
+  # blocks, `:termination_by` measures, and `:decreasing_by` proofs.
+  defp walk_function_meta(meta, ctx, acc) do
+    acc =
+      case Keyword.get(meta, :clauses) do
+        clauses when is_list(clauses) ->
+          Enum.reduce(clauses, acc, fn clause, inner_acc ->
+            walk_clause(clause, ctx, inner_acc)
+          end)
+
+        _ ->
+          acc
+      end
+
+    Enum.reduce([:where, :termination_by, :decreasing_by], acc, fn key, inner_acc ->
+      case Keyword.get(meta, key) do
+        nil -> inner_acc
+        value -> elem(walk(value, ctx, inner_acc), 1)
+      end
+    end)
+  end
+
+  defp walk_clause(clause, ctx, acc) when is_map(clause) do
+    acc =
+      case Map.get(clause, :guard) do
+        nil -> acc
+        guard -> elem(walk(guard, ctx, acc), 1)
+      end
+
+    case Map.get(clause, :body) do
+      nil -> acc
+      body -> elem(walk(body, ctx, acc), 1)
+    end
+  end
+
+  defp walk_clause(_clause, _ctx, acc), do: acc
+
+  # Cure multi-use `use Std.{Io, String, List}` arrives as
+  # `[source: "Std", items: ["Io", "String", "List"]]`. Expand capitalized
+  # module items into `"Std.Io"`, `"Std.String"`, `"Std.List"`; keep
+  # lowercase function imports (`use Std.List.{map, filter}`) attributed to
+  # the parent module `"Std.List"`.
+  defp expand_import_targets(source, items, :cure)
+       when is_binary(source) and is_list(items) and items != [] do
+    module_items =
+      Enum.filter(items, fn item ->
+        is_binary(item) and Regex.match?(~r/^[A-Z]/, item)
+      end)
+
+    if module_items != [] do
+      Enum.map(module_items, &"#{source}.#{&1}")
+    else
+      [source]
+    end
+  end
+
+  defp expand_import_targets(source, _items, _language), do: [source]
 
   # Computes the true argument count of a `:function_call`.
   #

@@ -50,4 +50,5 @@ oeditus.json
 audit.json
 
 .env
+mise.toml
 node_modules/

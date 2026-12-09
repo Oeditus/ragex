@@ -307,6 +307,7 @@ defmodule Ragex.Editor.ValidatorsTest do
         [
           cure_home && Path.join([cure_home, "lib", "std", "option.cure"]),
           cure_home && Path.join([cure_home, "priv", "std", "option.cure"]),
+          Path.expand("../../cure-lang/lib/std/option.cure", File.cwd!()),
           "/opt/Proyectos/Cure/cure/lib/std/option.cure",
           Path.expand("../../Cure/cure/lib/std/option.cure", File.cwd!())
         ]

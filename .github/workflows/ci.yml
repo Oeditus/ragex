@@ -120,13 +120,15 @@ jobs:
         cd deps/metastatic/priv/parsers/haskell
         stack install --local-bin-path bin
 
-    # Agda and Cure tests are excluded: neither toolchain is installed on the
-    # runner, and the upstream adapters are already excluded the same way in
-    # metastatic's CI.
+    - name: Set up Cure
+      uses: cure-lang/setup-cure@v1
+
+    # Agda tests are excluded: Agda is not installed on the runner, and the
+    # upstream adapter is excluded the same way in metastatic's CI.
     - name: Run tests with coverage
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: mix coveralls.github --exclude resource_intensive --exclude agda --exclude cure
+      run: mix coveralls.github --exclude resource_intensive --exclude agda
 
   analysis:
     name: Diff Analysis

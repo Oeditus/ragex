@@ -6,6 +6,7 @@ defmodule Ragex.Editor.Formatter do
   Formatters are detected based on file extension and project structure.
   """
 
+  alias Ragex.Cure.Loader, as: CureLoader
   require Logger
 
   @doc """
@@ -160,8 +161,8 @@ defmodule Ragex.Editor.Formatter do
       command_exists?("cure") ->
         {"cure", ["fmt"], []}
 
-      File.exists?(Path.expand("../../Cure/cure/cure", File.cwd!())) ->
-        {Path.expand("../../Cure/cure/cure", File.cwd!()), ["fmt"], []}
+      is_binary(bin = CureLoader.find_executable()) ->
+        {bin, ["fmt"], []}
 
       true ->
         case find_project_root(path, "cure") do

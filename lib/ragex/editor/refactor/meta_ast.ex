@@ -20,6 +20,7 @@ defmodule Ragex.Editor.Refactor.MetaAST do
   """
 
   alias Metastatic.{AST, Builder, Document}
+  alias Ragex.Cure.Loader, as: CureLoader
 
   @doc """
   Renames a function definition and all its call sites in source code.
@@ -44,6 +45,8 @@ defmodule Ragex.Editor.Refactor.MetaAST do
   def rename_function(source, language, old_name, new_name, opts \\ []) do
     target_arity = Keyword.get(opts, :arity)
     target_module = Keyword.get(opts, :module)
+
+    maybe_load_cure(language)
 
     with {:ok, doc} <- Builder.from_source(source, language) do
       {new_ast, _acc} =
@@ -79,6 +82,8 @@ defmodule Ragex.Editor.Refactor.MetaAST do
   @spec rename_module(String.t(), atom(), String.t(), String.t()) ::
           {:ok, String.t()} | {:error, term()}
   def rename_module(source, language, old_name, new_name) do
+    maybe_load_cure(language)
+
     with {:ok, doc} <- Builder.from_source(source, language) do
       {new_ast, _acc} =
         AST.traverse(
@@ -146,6 +151,12 @@ defmodule Ragex.Editor.Refactor.MetaAST do
     name = Keyword.get(meta, :name)
     params = Keyword.get(meta, :params, [])
     arity = length(params)
+
+    meta =
+      meta
+      |> transform_function_meta(fn node ->
+        rename_fn_pre(node, old_name, new_name, target_arity, target_module)
+      end)
 
     if bare_name(name) == old_name and arity_matches?(arity, target_arity) and
          module_matches?(meta, target_module) do
@@ -229,9 +240,15 @@ defmodule Ragex.Editor.Refactor.MetaAST do
     end
   end
 
-  # Rename C++ constructors and destructors when renaming their enclosing class/struct.
+  # Rename C++ constructors and destructors when renaming their enclosing class/struct,
+  # and rewrite Cure metadata subtrees (`:clauses`, `:where`, `:termination_by`, `:decreasing_by`).
   defp rename_mod_pre({:function_def, meta, body}, old_name, new_name) do
     name = Keyword.get(meta, :name)
+
+    meta =
+      transform_function_meta(meta, fn node ->
+        rename_mod_pre(node, old_name, new_name)
+      end)
 
     cond do
       Keyword.get(meta, :constructor) == true and name == old_name ->
@@ -245,14 +262,30 @@ defmodule Ragex.Editor.Refactor.MetaAST do
     end
   end
 
-  # Rename import source references
+  # Rename import source references (including Cure multi-use `use Prefix.{ModA, ModB}`)
   defp rename_mod_pre({:import, meta, children}, old_name, new_name) do
     source = Keyword.get(meta, :source, "")
+    items = Keyword.get(meta, :items)
 
-    if source == old_name do
-      {:import, Keyword.put(meta, :source, new_name), children}
-    else
-      {:import, meta, children}
+    cond do
+      source == old_name ->
+        {:import, Keyword.put(meta, :source, new_name), children}
+
+      is_list(items) and is_binary(source) and String.starts_with?(old_name, source <> ".") and
+          String.starts_with?(new_name, source <> ".") ->
+        old_item = String.replace_prefix(old_name, source <> ".", "")
+        new_item = String.replace_prefix(new_name, source <> ".", "")
+
+        updated_items =
+          Enum.map(items, fn
+            ^old_item -> new_item
+            other -> other
+          end)
+
+        {:import, Keyword.put(meta, :items, updated_items), children}
+
+      true ->
+        {:import, meta, children}
     end
   end
 
@@ -302,6 +335,62 @@ defmodule Ragex.Editor.Refactor.MetaAST do
   defp rename_mod_pre(node, _old, _new), do: node
 
   # -- Helpers --
+
+  defp maybe_load_cure(:cure), do: _ = CureLoader.ensure_loaded()
+  defp maybe_load_cure(_language), do: :ok
+
+  defp transform_function_meta(meta, pre_fn) do
+    meta =
+      case Keyword.get(meta, :clauses) do
+        clauses when is_list(clauses) ->
+          updated = Enum.map(clauses, &transform_clause(&1, pre_fn))
+          Keyword.put(meta, :clauses, updated)
+
+        _ ->
+          meta
+      end
+
+    Enum.reduce([:where, :termination_by, :decreasing_by], meta, fn key, acc ->
+      case Keyword.get(acc, key) do
+        nil ->
+          acc
+
+        ast ->
+          Keyword.put(acc, key, traverse_sub_ast(ast, pre_fn))
+      end
+    end)
+  end
+
+  defp transform_clause(clause, pre_fn) when is_map(clause) do
+    clause =
+      case Map.get(clause, :guard) do
+        nil -> clause
+        guard -> Map.put(clause, :guard, traverse_sub_ast(guard, pre_fn))
+      end
+
+    case Map.get(clause, :body) do
+      nil -> clause
+      body -> Map.put(clause, :body, traverse_sub_ast(body, pre_fn))
+    end
+  end
+
+  defp transform_clause(clause, _pre_fn), do: clause
+
+  defp traverse_sub_ast(list, pre_fn) when is_list(list) do
+    Enum.map(list, &traverse_sub_ast(&1, pre_fn))
+  end
+
+  defp traverse_sub_ast(node, pre_fn) do
+    {new_node, _acc} =
+      AST.traverse(
+        node,
+        nil,
+        fn n, acc -> {pre_fn.(n), acc} end,
+        fn n, acc -> {n, acc} end
+      )
+
+    new_node
+  end
 
   defp maybe_rename_receiver_module(meta, old_name, new_name) do
     case Keyword.get(meta, :receiver) do

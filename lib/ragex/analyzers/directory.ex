@@ -8,8 +8,11 @@ defmodule Ragex.Analyzers.Directory do
 
   alias Ragex.Analyzers.Metastatic, as: MetastaticAnalyzer
   alias Ragex.CLI.Progress
+  alias Ragex.Cure.Loader, as: CureLoader
   alias Ragex.Embeddings.{Bumblebee, FileTracker, Helper}
   alias Ragex.Graph.Store
+  alias Ragex.Languages
+  alias Ragex.LanguageSupport
   alias Ragex.MCP.Server
 
   require Logger
@@ -437,8 +440,8 @@ defmodule Ragex.Analyzers.Directory do
   # They remain reachable through `Ragex.LanguageSupport.find_source_files/2`,
   # which includes them unless `include_documentation: false` is passed.
   defp supported_file?(path) do
-    Path.extname(path) in Ragex.LanguageSupport.supported_extensions() and
-      not Ragex.LanguageSupport.documentation_file?(path)
+    Path.extname(path) in LanguageSupport.supported_extensions() and
+      not LanguageSupport.documentation_file?(path)
   end
 
   defp filter_changed_files(file_paths) do
@@ -462,18 +465,18 @@ defmodule Ragex.Analyzers.Directory do
   defp filter_analyzable_files(file_paths) do
     availability =
       file_paths
-      |> Enum.map(&Ragex.LanguageSupport.detect_language/1)
+      |> Enum.map(&LanguageSupport.detect_language/1)
       |> Enum.uniq()
       |> Map.new(fn lang -> {lang, language_analyzable?(lang)} end)
 
     {analyzable, unavailable} =
       Enum.split_with(file_paths, fn path ->
-        Map.get(availability, Ragex.LanguageSupport.detect_language(path), false)
+        Map.get(availability, LanguageSupport.detect_language(path), false)
       end)
 
     if unavailable != [] do
       unavailable
-      |> Enum.group_by(&Ragex.LanguageSupport.detect_language/1)
+      |> Enum.group_by(&LanguageSupport.detect_language/1)
       |> Enum.each(fn {lang, files} ->
         Logger.info(
           "Skipping #{length(files)} #{inspect(lang)} file(s): parser toolchain unavailable"
@@ -486,14 +489,14 @@ defmodule Ragex.Analyzers.Directory do
 
   defp language_analyzable?(language) do
     cond do
-      Ragex.Languages.native_analyzer(language) != nil ->
+      Languages.native_analyzer(language) != nil ->
         true
 
       language == :cure ->
-        Ragex.Languages.available?(:cure) or Ragex.Cure.Loader.find_executable() != nil
+        Languages.available?(:cure) or CureLoader.find_executable() != nil
 
       true ->
-        Ragex.Languages.available?(language)
+        Languages.available?(language)
     end
   end
 

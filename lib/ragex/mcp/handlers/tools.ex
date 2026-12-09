@@ -156,7 +156,15 @@ defmodule Ragex.MCP.Handlers.Tools do
     Enum.reverse(deduped)
   end
 
+  defp supported_language_names do
+    Ragex.Languages.supported_languages()
+    |> Enum.map(&Atom.to_string/1)
+    |> Enum.sort()
+  end
+
   defp builtin_tool_definitions do
+    languages = supported_language_names()
+
     [
       %{
         name: "analyze_file",
@@ -172,7 +180,7 @@ defmodule Ragex.MCP.Handlers.Tools do
             language: %{
               type: "string",
               description: "Programming language (auto-detect if not specified)",
-              enum: ["elixir", "erlang", "python", "javascript", "typescript", "java", "auto"]
+              enum: languages ++ ["auto"]
             },
             generate_embeddings: %{
               type: "boolean",
@@ -479,7 +487,7 @@ defmodule Ragex.MCP.Handlers.Tools do
             source_language: %{
               type: "string",
               description: "Source language",
-              enum: ["elixir", "erlang", "python", "javascript", "java"]
+              enum: languages
             },
             source_construct: %{
               type: "string",
@@ -491,7 +499,7 @@ defmodule Ragex.MCP.Handlers.Tools do
               description: "Target languages to search (empty = all languages)",
               items: %{
                 type: "string",
-                enum: ["elixir", "erlang", "python", "javascript", "java"]
+                enum: languages
               },
               default: []
             },
@@ -524,7 +532,7 @@ defmodule Ragex.MCP.Handlers.Tools do
             language: %{
               type: "string",
               description: "Source language",
-              enum: ["elixir", "erlang", "python", "javascript", "java"]
+              enum: languages
             },
             code: %{
               type: "string",
@@ -535,7 +543,7 @@ defmodule Ragex.MCP.Handlers.Tools do
               description: "Languages to generate alternatives for",
               items: %{
                 type: "string",
-                enum: ["elixir", "erlang", "python", "javascript", "java"]
+                enum: languages
               },
               default: []
             }
@@ -594,7 +602,7 @@ defmodule Ragex.MCP.Handlers.Tools do
               description: "Filter by languages (empty = all)",
               items: %{
                 type: "string",
-                enum: ["elixir", "erlang", "python", "javascript", "java"]
+                enum: languages
               },
               default: []
             },
@@ -666,7 +674,7 @@ defmodule Ragex.MCP.Handlers.Tools do
             language: %{
               type: "string",
               description: "Explicit language for validation (auto-detected from extension)",
-              enum: ["elixir", "erlang", "python", "javascript", "java"]
+              enum: languages
             }
           },
           required: ["path", "changes"]
@@ -699,7 +707,7 @@ defmodule Ragex.MCP.Handlers.Tools do
             language: %{
               type: "string",
               description: "Explicit language for validation",
-              enum: ["elixir", "erlang", "python", "javascript", "java"]
+              enum: languages
             }
           },
           required: ["path", "changes"]
@@ -1000,7 +1008,7 @@ defmodule Ragex.MCP.Handlers.Tools do
                     type: "string",
                     description:
                       "Explicit language for validation (auto-detected from extension)",
-                    enum: ["elixir", "erlang", "python", "javascript", "java"]
+                    enum: languages
                   }
                 },
                 required: ["path", "changes"]
@@ -1827,7 +1835,7 @@ defmodule Ragex.MCP.Handlers.Tools do
             language: %{
               type: "string",
               description: "Explicit language override",
-              enum: ["elixir", "erlang", "python", "javascript", "typescript", "java"]
+              enum: languages
             },
             ai_explain: %{
               type: "boolean",

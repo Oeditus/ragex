@@ -186,7 +186,8 @@ defmodule Ragex.Analysis.Suggestions do
   defp valid_target?({:module, module}) when is_atom(module), do: true
 
   defp valid_target?({:function, module, name, arity})
-       when is_atom(module) and is_atom(name) and is_integer(arity), do: true
+       when is_atom(module) and is_atom(name) and is_integer(arity),
+       do: true
 
   defp valid_target?(path) when is_binary(path), do: true
   defp valid_target?(_), do: false
