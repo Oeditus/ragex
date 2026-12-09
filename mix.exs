@@ -12,7 +12,7 @@ defmodule Ragex.MixProject do
   use Mix.Project
 
   @app :ragex
-  @version "0.48.1"
+  @version "0.49.0"
   @source_url "https://github.com/Oeditus/ragex"
 
   def project do

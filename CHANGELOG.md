@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.49.0] - 2026-12-09
 
 ### Added
 
@@ -37,6 +37,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **MCP tool language enums.** `Ragex.MCP.Handlers.Tools` now derives its
     language schema enums dynamically from `Ragex.Languages.supported_languages/0`,
     allowing `"cure"` (and every other supported language) by default.
+
+## [0.48.1] - 2026-12-02
+
+### Fixed
+
+- **Directory analysis skipping unavailable toolchains.**
+  `Ragex.Analyzers.Directory` now skips files whose language has neither an
+  available Metastatic parser toolchain nor a native fallback analyzer instead
+  of failing on them.
+- **Safer Cure escript beam loading.** `Ragex.Cure.Loader.load_beams/1` now
+  restricts loading to `:cure`'s own non-NIF beams (`cure/ebin/*.beam`),
+  avoiding `@on_load` failures from bundled transitive dependencies.
+- **Updated `metastatic` lock to `0.47.1`.**
 
 ## [0.48.0] - 2026-11-30
 
