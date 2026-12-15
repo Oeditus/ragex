@@ -21,6 +21,12 @@ defmodule Ragex.Plugins.Languages.Elixir do
       `propwise_analyze`: PropWise proposes properties worth writing, Muex
       shows which lines currently have no assertion guarding them at all.
 
+    * `exfuzz_analyze` -- coverage-guided fuzz testing, backed by
+      [ExFuzz](https://hexdocs.pm/ex_fuzz). Mutates inputs based on how the code
+      reacts to them and reports the inputs that crash. The third question in
+      the family: PropWise proposes properties, Muex proves which lines are
+      unasserted, ExFuzz hunts the inputs that crash the code.
+
   ## Post-processing
 
   This plugin implements no `post_process/2` hook: the Elixir abstraction
@@ -32,6 +38,7 @@ defmodule Ragex.Plugins.Languages.Elixir do
   @behaviour Ragex.Plugin
   @behaviour Ragex.Plugin.Language
 
+  alias Ragex.Plugins.Languages.Elixir.Exfuzz
   alias Ragex.Plugins.Languages.Elixir.Muex
   alias Ragex.Plugins.Languages.Elixir.Propwise
 
@@ -40,33 +47,33 @@ defmodule Ragex.Plugins.Languages.Elixir do
     %{
       id: :elixir_language,
       name: "Elixir Language Support",
-      version: "0.2.0",
+      version: "0.3.0",
       description:
-        "Elixir-specific analysis: property-based-testing candidates via PropWise " <>
-          "and mutation testing via Muex.",
+        "Elixir-specific analysis: property-based-testing candidates via PropWise, " <>
+          "mutation testing via Muex, and coverage-guided fuzzing via ExFuzz.",
       category: :analyzer,
       language: :elixir,
       dependencies: [],
       priority: 40,
-      capabilities: [:property_testing, :mutation_testing]
+      capabilities: [:property_testing, :mutation_testing, :fuzz_testing]
     }
   end
 
   @impl true
   def languages, do: [:elixir]
 
-  # Availability is per-tool, not per-plugin: PropWise and Muex are independent
-  # optional dependencies, so a plugin is usable when *either* is present. The
-  # individual tools still degrade to an actionable error when their own backing
-  # library is missing (see `Propwise.run/1` and `Muex.run/1`), which is why the
-  # registry advertises both regardless -- a user who has one installed must be
-  # able to discover it.
+  # Availability is per-tool, not per-plugin: PropWise, Muex and ExFuzz are
+  # independent optional dependencies, so a plugin is usable when *any* is
+  # present. The individual tools still degrade to an actionable error when
+  # their own backing library is missing (see `Propwise.run/1`, `Muex.run/1` and
+  # `Exfuzz.run/1`), which is why the registry advertises all three regardless
+  # -- a user who has one installed must be able to discover it.
   @impl true
   def available?(path) when is_binary(path),
-    do: Propwise.available?(path) or Muex.available?(path)
+    do: Propwise.available?(path) or Muex.available?(path) or Exfuzz.available?(path)
 
   @impl true
-  def tools, do: [Propwise.tool_schema(), Muex.tool_schema()]
+  def tools, do: [Propwise.tool_schema(), Muex.tool_schema(), Exfuzz.tool_schema()]
 
   @impl true
   def language_tools(:elixir), do: tools()
@@ -75,6 +82,7 @@ defmodule Ragex.Plugins.Languages.Elixir do
   @impl true
   def execute("propwise_analyze", args), do: Propwise.run(args)
   def execute("muex_analyze", args), do: Muex.run(args)
+  def execute("exfuzz_analyze", args), do: Exfuzz.run(args)
 
   def execute(tool_name, _args) do
     {:error, "Unknown tool '#{tool_name}' for the Elixir language plugin"}

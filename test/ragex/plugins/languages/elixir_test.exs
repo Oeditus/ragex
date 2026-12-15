@@ -19,8 +19,8 @@ defmodule Ragex.Plugins.Languages.ElixirTest do
       assert is_binary(info.description)
     end
 
-    test "tools/0 advertises propwise_analyze and muex_analyze" do
-      assert [propwise, muex] = ElixirPlugin.tools()
+    test "tools/0 advertises propwise_analyze, muex_analyze and exfuzz_analyze" do
+      assert [propwise, muex, exfuzz] = ElixirPlugin.tools()
 
       assert propwise.name == "propwise_analyze"
       assert propwise.destruction_level == :none
@@ -29,6 +29,10 @@ defmodule Ragex.Plugins.Languages.ElixirTest do
       assert muex.name == "muex_analyze"
       assert muex.destruction_level == :none
       assert muex.inputSchema.required == ["path"]
+
+      assert exfuzz.name == "exfuzz_analyze"
+      assert exfuzz.destruction_level == :none
+      assert exfuzz.inputSchema.required == ["path"]
     end
 
     test "every advertised tool has a dispatch clause" do
@@ -47,7 +51,7 @@ defmodule Ragex.Plugins.Languages.ElixirTest do
 
   describe "language scoping" do
     test "language_tools/1 returns tools only for :elixir" do
-      assert [%{name: "propwise_analyze"}, %{name: "muex_analyze"}] =
+      assert [%{name: "propwise_analyze"}, %{name: "muex_analyze"}, %{name: "exfuzz_analyze"}] =
                ElixirPlugin.language_tools(:elixir)
 
       assert ElixirPlugin.language_tools(:python) == []
@@ -80,6 +84,16 @@ defmodule Ragex.Plugins.Languages.ElixirTest do
 
     test "muex_analyze reports a missing Mix project rather than a score" do
       assert {:error, msg} = ElixirPlugin.execute("muex_analyze", %{"path" => "/nonexistent"})
+      assert msg =~ "no mix.exs"
+    end
+
+    test "exfuzz_analyze validates its arguments" do
+      assert {:error, msg} = ElixirPlugin.execute("exfuzz_analyze", %{})
+      assert msg =~ "requires a \"path\" argument"
+    end
+
+    test "exfuzz_analyze reports a missing Mix project rather than a crash" do
+      assert {:error, msg} = ElixirPlugin.execute("exfuzz_analyze", %{"path" => "/nonexistent"})
       assert msg =~ "no mix.exs"
     end
   end

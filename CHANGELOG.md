@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.50.0] - 2026-12-15
+
+### Added
+
+- **`exfuzz_analyze`** -- coverage-guided fuzz testing for Elixir, contributed by
+  the Elixir language plugin and backed by
+  [ExFuzz](https://hexdocs.pm/ex_fuzz). ExFuzz mutates inputs based on how the
+  code under test reacts to them (branches reached, values compared against,
+  time taken) and reports the inputs that crash; failing inputs are saved to a
+  seed corpus (`test/fixtures/fuzz/`) and replayed by `mix test` from then on.
+
+  This is the third member of the plugin's test-quality family, and the only one
+  that runs code against adversarial input rather than reasoning about the
+  source: `propwise_analyze` proposes properties worth writing,
+  `muex_analyze` proves which lines are executed but not asserted on, and
+  `exfuzz_analyze` hunts the inputs that crash the code.
+
+  Like PropWise and Muex, ExFuzz is **not** a Ragex dependency, so the tool
+  degrades to an actionable error rather than being advertised as usable. Like
+  Muex and unlike PropWise, the bridge shells out to `mix fuzz` inside the
+  analysed project -- the only arrangement that works when ExFuzz is a dev/test
+  dependency of that project. Fuzzing is unbounded by nature, so the run is
+  always capped: `timeout` (wall-clock, default 60s), `max_inputs`, and
+  `targets` (positional `file:line` selectors). A run that hits the cap without
+  finding a crash is reported with `bounded: true` and `crashed: false` --
+  absence of evidence, not proof the code is correct. A crash is reported in
+  `crashed`/`crashes`, never as a tool error. ExFuzz needs Elixir 1.16+, OTP
+  26+, and macOS/Linux (it ships a LibAFL NIF).
+
 ## [0.49.0] - 2026-12-09
 
 ### Added
