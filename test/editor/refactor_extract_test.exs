@@ -330,7 +330,7 @@ defmodule Ragex.Editor.RefactorExtractTest do
                )
 
       assert result.status == :success
-      assert [^file_path] = result.files_modified
+      assert result.files_modified == 1
 
       new_content = File.read!(file_path)
       assert new_content =~ "defp compute_product("

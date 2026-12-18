@@ -4,6 +4,8 @@ defmodule Ragex.URLAnalyzer.GitFetcher do
   """
 
   alias Ragex.Analyzers.Directory, as: DirectoryAnalyzer
+  alias Ragex.Dllb.ProjectManager
+  alias Ragex.Graph.Store
 
   require Logger
 
@@ -25,12 +27,14 @@ defmodule Ragex.URLAnalyzer.GitFetcher do
 
     clone_url = build_clone_url(url_string, auth_token)
     temp_dir = Path.join(System.tmp_dir!(), "ragex_git_#{System.unique_integer([:positive])}")
+    prev_project = ProjectManager.active_project()
 
     try do
       with {:ok, _} <- clone_repo(clone_url, temp_dir, opts),
            commit_info <- extract_git_meta(temp_dir),
            readme_summary <- read_readme(temp_dir),
-           {:ok, dir_analysis} <- DirectoryAnalyzer.analyze_directory(temp_dir, notify: false) do
+           {:ok, dir_analysis} <-
+             DirectoryAnalyzer.analyze_directory(temp_dir, notify: false, watch: false) do
         lang_stats = compute_language_stats(dir_analysis)
         entry_points = find_entry_points(temp_dir)
         smells_summary = run_smells_analysis(dir_analysis)
@@ -64,8 +68,28 @@ defmodule Ragex.URLAnalyzer.GitFetcher do
           {:error, {:git_analysis_failed, reason}}
       end
     after
+      cleanup_temp_project(temp_dir, prev_project)
       File.rm_rf(temp_dir)
     end
+  end
+
+  defp cleanup_temp_project(temp_dir, prev_project) do
+    # Stop any per-project dllb-server spawned for the ephemeral clone before
+    # deleting temp_dir; otherwise the orphaned server keeps running and
+    # Tantivy's file_watcher spams warnings trying to read deleted meta.json files.
+    _ = ProjectManager.stop_instance(temp_dir)
+
+    if is_binary(prev_project) and prev_project != temp_dir and
+         File.dir?(prev_project) and ProjectManager.active_project() != prev_project and
+         Process.whereis(Store) != nil do
+      _ = Store.load_project(prev_project)
+    end
+
+    :ok
+  rescue
+    _ -> :ok
+  catch
+    _, _ -> :ok
   end
 
   defp build_clone_url(url_string, nil), do: ensure_git_suffix(url_string)
