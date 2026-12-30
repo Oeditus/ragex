@@ -17,9 +17,9 @@ defmodule Ragex.Embeddings.Bumblebee do
   use GenServer
   require Logger
 
-  alias Bumblebee.Text.TextEmbedding
   alias Ragex.Embeddings.Registry
   @readiness_table :ragex_embedding_readiness
+  @unavailable_reason "Embeddings unavailable: the optional ML dependencies (:bumblebee, :nx, :exla) are not available in this build. Add them to your mix.exs dependencies to enable local embeddings."
 
   defmodule State do
     @moduledoc false
@@ -54,16 +54,7 @@ defmodule Ragex.Embeddings.Bumblebee do
   @spec cuda_available?() :: boolean()
   def cuda_available? do
     if available?() do
-      try do
-        match?(
-          %{cuda: devices} when is_integer(devices) and devices > 0,
-          EXLA.Client.get_supported_platforms()
-        )
-      rescue
-        _ -> false
-      catch
-        _, _ -> false
-      end
+      exla_cuda_available?()
     else
       false
     end
@@ -75,27 +66,7 @@ defmodule Ragex.Embeddings.Bumblebee do
   @spec backend_info() :: map()
   def backend_info do
     if available?() do
-      default_client =
-        try do
-          EXLA.Client.default_name()
-        rescue
-          _ -> :unknown
-        end
-
-      platforms =
-        try do
-          EXLA.Client.get_supported_platforms()
-        rescue
-          _ -> %{}
-        end
-
-      %{
-        available: true,
-        compiler: EXLA,
-        default_client: default_client,
-        cuda_available: Map.has_key?(platforms, :cuda),
-        supported_platforms: platforms
-      }
+      exla_backend_info()
     else
       %{
         available: false,
@@ -109,12 +80,20 @@ defmodule Ragex.Embeddings.Bumblebee do
 
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts \\ []) do
-    GenServer.start_link(__MODULE__, opts, name: __MODULE__)
+    if available?() do
+      GenServer.start_link(__MODULE__, opts, name: __MODULE__)
+    else
+      {:error, @unavailable_reason}
+    end
   end
 
   @impl Ragex.Embeddings.Behaviour
   def embed(text) when is_binary(text) do
-    GenServer.call(__MODULE__, {:embed, text}, @timeout)
+    if available?() do
+      GenServer.call(__MODULE__, {:embed, text}, @timeout)
+    else
+      {:error, @unavailable_reason}
+    end
   catch
     :exit, {:noproc, _} -> {:error, :not_started}
     :exit, {:timeout, _} -> {:error, :timeout}
@@ -122,7 +101,11 @@ defmodule Ragex.Embeddings.Bumblebee do
 
   @impl Ragex.Embeddings.Behaviour
   def embed_batch(texts) when is_list(texts) do
-    GenServer.call(__MODULE__, {:embed_batch, texts}, @timeout)
+    if available?() do
+      GenServer.call(__MODULE__, {:embed_batch, texts}, @timeout)
+    else
+      {:error, @unavailable_reason}
+    end
   catch
     :exit, {:noproc, _} -> {:error, :not_started}
     :exit, {:timeout, _} -> {:error, :timeout}
@@ -130,7 +113,11 @@ defmodule Ragex.Embeddings.Bumblebee do
 
   @impl Ragex.Embeddings.Behaviour
   def dimensions do
-    GenServer.call(__MODULE__, :dimensions, @timeout)
+    if available?() do
+      GenServer.call(__MODULE__, :dimensions, @timeout)
+    else
+      {:error, @unavailable_reason}
+    end
   catch
     :exit, {:noproc, _} -> {:error, :not_started}
     :exit, {:timeout, _} -> {:error, :timeout}
@@ -141,7 +128,11 @@ defmodule Ragex.Embeddings.Bumblebee do
   """
   @spec model_info() :: map() | {:error, term()}
   def model_info do
-    GenServer.call(__MODULE__, :model_info, @timeout)
+    if available?() do
+      GenServer.call(__MODULE__, :model_info, @timeout)
+    else
+      {:error, @unavailable_reason}
+    end
   catch
     :exit, {:noproc, _} -> {:error, :not_started}
     :exit, {:timeout, _} -> {:error, :timeout}
@@ -191,31 +182,6 @@ defmodule Ragex.Embeddings.Bumblebee do
   end
 
   @impl true
-  def handle_info({:load_model, model_info}, state) do
-    case load_model(model_info) do
-      {:ok, serving, tokenizer, model} ->
-        :ets.insert(@readiness_table, {:ready, true})
-        Logger.info("Bumblebee embedding model loaded successfully")
-
-        new_state = %State{
-          serving: serving,
-          tokenizer: tokenizer,
-          model: model,
-          model_info: model_info,
-          ready: true
-        }
-
-        {:noreply, new_state}
-
-      {:error, reason} ->
-        Logger.error("Failed to load Bumblebee model: #{inspect(reason)}")
-        # Retry after 5 seconds
-        Process.send_after(self(), {:load_model, model_info}, 5000)
-        {:noreply, state}
-    end
-  end
-
-  @impl true
   def handle_call(:ready?, _from, state) do
     {:reply, state.ready, state}
   end
@@ -258,173 +224,201 @@ defmodule Ragex.Embeddings.Bumblebee do
     {:reply, result, state}
   end
 
-  # Private Functions
+  if Code.ensure_loaded?(Bumblebee) and Code.ensure_loaded?(Nx) and Code.ensure_loaded?(EXLA) do
+    alias Bumblebee.Text.TextEmbedding
 
-  defp load_model(model_info) do
-    Logger.info("Loading model from #{model_info.repo}...")
+    @impl true
+    def handle_info({:load_model, model_info}, state) do
+      case load_model(model_info) do
+        {:ok, serving, tokenizer, model} ->
+          :ets.insert(@readiness_table, {:ready, true})
+          Logger.info("Bumblebee embedding model loaded successfully")
 
-    # Load the tokenizer
-    {:ok, tokenizer} = Bumblebee.load_tokenizer({:hf, model_info.repo})
+          new_state = %State{
+            serving: serving,
+            tokenizer: tokenizer,
+            model: model,
+            model_info: model_info,
+            ready: true
+          }
 
-    # Load the model
-    low_memory = Application.get_env(:ragex, :low_memory, false)
-    model_opts = if low_memory, do: [type: {:f, 16}], else: []
-    {:ok, model} = Bumblebee.load_model({:hf, model_info.repo}, model_opts)
+          {:noreply, new_state}
 
-    # Create a serving for embeddings
-    sequence_length = min(model_info.max_tokens, 512)
-
-    exla_client =
-      Application.get_env(:ragex, :exla_client) ||
-        System.get_env("RAGEX_EXLA_CLIENT") ||
-        System.get_env("EXLA_CLIENT")
-
-    client =
-      case exla_client do
-        nil -> if cuda_available?(), do: :cuda, else: :host
-        client when is_atom(client) -> client
-        client -> String.to_atom(to_string(client))
+        {:error, reason} ->
+          Logger.error("Failed to load Bumblebee model: #{inspect(reason)}")
+          # Retry after 5 seconds
+          Process.send_after(self(), {:load_model, model_info}, 5000)
+          {:noreply, state}
       end
+    end
 
-    # Hardware detection cannot tell whether the installed XLA archive supports
-    # CUDA. An unsupported request crashes EXLA's shared client server before
-    # the execution-time fallback can recover.
-    client =
-      if client == :cuda and not cuda_available?() do
-        Logger.warning(
-          "CUDA requested but the installed EXLA backend has no CUDA devices. Using host CPU."
-        )
+    # Private Functions
 
-        :host
-      else
-        client
-      end
-
-    defn_options = [compiler: EXLA, client: client]
-
-    try do
-      serving = build_serving(model, tokenizer, sequence_length, defn_options)
-      {:ok, serving, tokenizer, model}
+    defp exla_cuda_available? do
+      match?(
+        %{cuda: devices} when is_integer(devices) and devices > 0,
+        EXLA.Client.get_supported_platforms()
+      )
     rescue
-      e ->
-        if defn_options[:client] == :cuda do
+      _ -> false
+    catch
+      _, _ -> false
+    end
+
+    defp exla_backend_info do
+      default_client =
+        try do
+          EXLA.Client.default_name()
+        rescue
+          _ -> :unknown
+        end
+
+      platforms =
+        try do
+          EXLA.Client.get_supported_platforms()
+        rescue
+          _ -> %{}
+        end
+
+      %{
+        available: true,
+        compiler: EXLA,
+        default_client: default_client,
+        cuda_available: Map.has_key?(platforms, :cuda),
+        supported_platforms: platforms
+      }
+    end
+
+    defp load_model(model_info) do
+      Logger.info("Loading model from #{model_info.repo}...")
+
+      # Load the tokenizer
+      {:ok, tokenizer} = Bumblebee.load_tokenizer({:hf, model_info.repo})
+
+      # Load the model
+      low_memory = Application.get_env(:ragex, :low_memory, false)
+      model_opts = if low_memory, do: [type: {:f, 16}], else: []
+      {:ok, model} = Bumblebee.load_model({:hf, model_info.repo}, model_opts)
+
+      # Create a serving for embeddings
+      sequence_length = min(model_info.max_tokens, 512)
+
+      exla_client =
+        Application.get_env(:ragex, :exla_client) ||
+          System.get_env("RAGEX_EXLA_CLIENT") ||
+          System.get_env("EXLA_CLIENT")
+
+      client =
+        case exla_client do
+          nil -> if cuda_available?(), do: :cuda, else: :host
+          client when is_atom(client) -> client
+          client -> String.to_atom(to_string(client))
+        end
+
+      # Hardware detection cannot tell whether the installed XLA archive supports
+      # CUDA. An unsupported request crashes EXLA's shared client server before
+      # the execution-time fallback can recover.
+      client =
+        if client == :cuda and not cuda_available?() do
           Logger.warning(
-            "Failed to initialize EXLA with CUDA (#{Exception.message(e)}). Falling back to host CPU..."
+            "CUDA requested but the installed EXLA backend has no CUDA devices. Using host CPU."
           )
 
-          try do
-            serving =
-              build_serving(model, tokenizer, sequence_length, compiler: EXLA, client: :host)
-
-            {:ok, serving, tokenizer, model}
-          rescue
-            fallback_err ->
-              {:error, Exception.message(fallback_err)}
-          end
+          :host
         else
-          {:error, Exception.message(e)}
+          client
         end
-    end
-  rescue
-    e ->
-      {:error, Exception.message(e)}
-  end
 
-  defp build_serving(model, tokenizer, sequence_length, defn_options) do
-    TextEmbedding.text_embedding(model, tokenizer,
-      output_attribute: :hidden_state,
-      output_pool: :mean_pooling,
-      embedding_processor: :l2_norm,
-      compile: [batch_size: 32, sequence_length: sequence_length],
-      defn_options: defn_options
-    )
-  end
-
-  defp generate_embedding(text, state) do
-    # Truncate very long texts to avoid OOM
-    sliced_text = String.slice(text, 0, 5000)
-
-    try do
-      result = Nx.Serving.run(state.serving, sliced_text)
-      {:ok, result.embedding |> Nx.to_flat_list()}
-    rescue
-      e ->
-        fallback_generate_embedding(sliced_text, state, Exception.message(e))
-    catch
-      :exit, reason ->
-        fallback_generate_embedding(sliced_text, state, inspect(reason))
-    end
-  end
-
-  defp fallback_generate_embedding(sliced_text, state, error_reason) do
-    if state.serving && state.model && state.tokenizer do
-      Logger.warning(
-        "CUDA/EXLA execution error (#{error_reason}). Attempting host CPU fallback..."
-      )
+      defn_options = [compiler: EXLA, client: client]
 
       try do
-        host_serving =
-          state.host_serving ||
-            build_serving(
-              state.model,
-              state.tokenizer,
-              min(state.model_info.max_tokens, 512),
-              compiler: EXLA,
-              client: :host
+        serving = build_serving(model, tokenizer, sequence_length, defn_options)
+        {:ok, serving, tokenizer, model}
+      rescue
+        e ->
+          if defn_options[:client] == :cuda do
+            Logger.warning(
+              "Failed to initialize EXLA with CUDA (#{Exception.message(e)}). Falling back to host CPU..."
             )
 
-        result = Nx.Serving.run(host_serving, sliced_text)
+            try do
+              serving =
+                build_serving(model, tokenizer, sequence_length, compiler: EXLA, client: :host)
+
+              {:ok, serving, tokenizer, model}
+            rescue
+              fallback_err ->
+                {:error, Exception.message(fallback_err)}
+            end
+          else
+            {:error, Exception.message(e)}
+          end
+      end
+    rescue
+      e ->
+        {:error, Exception.message(e)}
+    end
+
+    defp build_serving(model, tokenizer, sequence_length, defn_options) do
+      TextEmbedding.text_embedding(model, tokenizer,
+        output_attribute: :hidden_state,
+        output_pool: :mean_pooling,
+        embedding_processor: :l2_norm,
+        compile: [batch_size: 32, sequence_length: sequence_length],
+        defn_options: defn_options
+      )
+    end
+
+    defp generate_embedding(text, state) do
+      # Truncate very long texts to avoid OOM
+      sliced_text = String.slice(text, 0, 5000)
+
+      try do
+        result = Nx.Serving.run(state.serving, sliced_text)
         {:ok, result.embedding |> Nx.to_flat_list()}
       rescue
-        e -> {:error, "CUDA and host fallback failed: #{Exception.message(e)}"}
+        e ->
+          fallback_generate_embedding(sliced_text, state, Exception.message(e))
       catch
-        :exit, reason -> {:error, "CUDA and host fallback failed: #{inspect(reason)}"}
+        :exit, reason ->
+          fallback_generate_embedding(sliced_text, state, inspect(reason))
       end
-    else
-      {:error, error_reason}
     end
-  end
 
-  defp generate_embeddings_batch(texts, state) do
-    sliced_texts = Enum.map(texts, &String.slice(&1, 0, 5000))
+    defp fallback_generate_embedding(sliced_text, state, error_reason) do
+      if state.serving && state.model && state.tokenizer do
+        Logger.warning(
+          "CUDA/EXLA execution error (#{error_reason}). Attempting host CPU fallback..."
+        )
 
-    try do
-      results = Nx.Serving.run(state.serving, sliced_texts)
+        try do
+          host_serving =
+            state.host_serving ||
+              build_serving(
+                state.model,
+                state.tokenizer,
+                min(state.model_info.max_tokens, 512),
+                compiler: EXLA,
+                client: :host
+              )
 
-      embeddings =
-        results
-        |> Enum.map(fn result ->
-          result.embedding |> Nx.to_flat_list()
-        end)
-
-      {:ok, embeddings}
-    rescue
-      e ->
-        fallback_generate_embeddings_batch(sliced_texts, state, Exception.message(e))
-    catch
-      :exit, reason ->
-        fallback_generate_embeddings_batch(sliced_texts, state, inspect(reason))
+          result = Nx.Serving.run(host_serving, sliced_text)
+          {:ok, result.embedding |> Nx.to_flat_list()}
+        rescue
+          e -> {:error, "CUDA and host fallback failed: #{Exception.message(e)}"}
+        catch
+          :exit, reason -> {:error, "CUDA and host fallback failed: #{inspect(reason)}"}
+        end
+      else
+        {:error, error_reason}
+      end
     end
-  end
 
-  defp fallback_generate_embeddings_batch(sliced_texts, state, error_reason) do
-    if state.serving && state.model && state.tokenizer do
-      Logger.warning(
-        "CUDA/EXLA execution error (#{error_reason}). Attempting host CPU fallback..."
-      )
+    defp generate_embeddings_batch(texts, state) do
+      sliced_texts = Enum.map(texts, &String.slice(&1, 0, 5000))
 
       try do
-        host_serving =
-          state.host_serving ||
-            build_serving(
-              state.model,
-              state.tokenizer,
-              min(state.model_info.max_tokens, 512),
-              compiler: EXLA,
-              client: :host
-            )
-
-        results = Nx.Serving.run(host_serving, sliced_texts)
+        results = Nx.Serving.run(state.serving, sliced_texts)
 
         embeddings =
           results
@@ -434,12 +428,69 @@ defmodule Ragex.Embeddings.Bumblebee do
 
         {:ok, embeddings}
       rescue
-        e -> {:error, "CUDA and host fallback failed: #{Exception.message(e)}"}
+        e ->
+          fallback_generate_embeddings_batch(sliced_texts, state, Exception.message(e))
       catch
-        :exit, reason -> {:error, "CUDA and host fallback failed: #{inspect(reason)}"}
+        :exit, reason ->
+          fallback_generate_embeddings_batch(sliced_texts, state, inspect(reason))
       end
-    else
-      {:error, error_reason}
     end
+
+    defp fallback_generate_embeddings_batch(sliced_texts, state, error_reason) do
+      if state.serving && state.model && state.tokenizer do
+        Logger.warning(
+          "CUDA/EXLA execution error (#{error_reason}). Attempting host CPU fallback..."
+        )
+
+        try do
+          host_serving =
+            state.host_serving ||
+              build_serving(
+                state.model,
+                state.tokenizer,
+                min(state.model_info.max_tokens, 512),
+                compiler: EXLA,
+                client: :host
+              )
+
+          results = Nx.Serving.run(host_serving, sliced_texts)
+
+          embeddings =
+            results
+            |> Enum.map(fn result ->
+              result.embedding |> Nx.to_flat_list()
+            end)
+
+          {:ok, embeddings}
+        rescue
+          e -> {:error, "CUDA and host fallback failed: #{Exception.message(e)}"}
+        catch
+          :exit, reason -> {:error, "CUDA and host fallback failed: #{inspect(reason)}"}
+        end
+      else
+        {:error, error_reason}
+      end
+    end
+  else
+    @impl true
+    def handle_info({:load_model, _model_info}, state) do
+      Logger.warning(@unavailable_reason)
+      {:noreply, state}
+    end
+
+    defp exla_cuda_available?, do: available?()
+
+    defp exla_backend_info do
+      %{
+        available: available?(),
+        compiler: EXLA,
+        default_client: :unknown,
+        cuda_available: available?(),
+        supported_platforms: %{}
+      }
+    end
+
+    defp generate_embedding(_text, _state), do: {:error, @unavailable_reason}
+    defp generate_embeddings_batch(_texts, _state), do: {:error, @unavailable_reason}
   end
 end

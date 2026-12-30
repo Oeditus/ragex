@@ -43,123 +43,133 @@ defmodule Mix.Tasks.Ragex.Models.Download do
   Use `Bumblebee.cache_dir()` to see the active cache location.
   """
 
-  require Logger
-  alias Ragex.Embeddings.Bumblebee, as: RagexBumblebee
-  alias Ragex.Embeddings.Registry
+  if Code.ensure_loaded?(Bumblebee) and Code.ensure_loaded?(Nx) and Code.ensure_loaded?(EXLA) do
+    require Logger
+    alias Ragex.Embeddings.Bumblebee, as: RagexBumblebee
+    alias Ragex.Embeddings.Registry
 
-  @impl Mix.Task
-  def run(args) do
-    {opts, _rest} =
-      OptionParser.parse!(args,
-        strict: [
-          all: :boolean,
-          models: :string,
-          cache_dir: :string,
-          quiet: :boolean
-        ]
-      )
+    @impl Mix.Task
+    def run(args) do
+      {opts, _rest} =
+        OptionParser.parse!(args,
+          strict: [
+            all: :boolean,
+            models: :string,
+            cache_dir: :string,
+            quiet: :boolean
+          ]
+        )
 
-    # Start the application dependencies
-    Mix.Task.run("app.start")
+      # Start the application dependencies
+      Mix.Task.run("app.start")
 
-    unless RagexBumblebee.available?() do
-      Mix.raise(
-        "mix ragex.models.download requires the optional bumblebee/nx/exla dependencies, " <>
-          "which are not present in this build. Add them back to mix.exs deps to use this task."
-      )
-    end
-
-    # Set custom cache dir if provided
-    if cache_dir = opts[:cache_dir] do
-      System.put_env("BUMBLEBEE_CACHE_DIR", cache_dir)
-    end
-
-    quiet = Keyword.get(opts, :quiet, false)
-
-    unless quiet do
-      IO.puts("\nBumblebee Model Downloader")
-      IO.puts("=" |> String.duplicate(50))
-      IO.puts("Cache directory: #{Bumblebee.cache_dir()}\n")
-    end
-
-    # Determine which models to download
-    models_to_download =
-      cond do
-        opts[:all] ->
-          Registry.all()
-
-        opts[:models] ->
-          opts[:models]
-          |> String.split(",")
-          |> Enum.map(&String.trim/1)
-          |> Enum.map(&String.to_atom/1)
-          |> Enum.map(&Registry.get!/1)
-
-        true ->
-          [Registry.get!(Registry.default())]
+      unless RagexBumblebee.available?() do
+        Mix.raise(
+          "mix ragex.models.download requires the optional bumblebee/nx/exla dependencies, " <>
+            "which are not present in this build. Add them back to mix.exs deps to use this task."
+        )
       end
 
-    unless quiet do
-      IO.puts("Models to download: #{length(models_to_download)}\n")
-    end
-
-    # Download each model
-    results =
-      Enum.map(models_to_download, fn model ->
-        download_model(model, quiet)
-      end)
-
-    # Summary
-    success_count = Enum.count(results, &(&1 == :ok))
-    failure_count = length(results) - success_count
-
-    unless quiet do
-      IO.puts(("\n" <> "=") |> String.duplicate(50))
-      IO.puts("Summary:")
-      IO.puts("  Success: #{success_count}")
-      IO.puts("  Failed:  #{failure_count}")
-
-      if failure_count > 0 do
-        IO.puts("\nSome models failed to download. Check the errors above.")
-      else
-        IO.puts("\nAll models downloaded successfully!")
+      # Set custom cache dir if provided
+      if cache_dir = opts[:cache_dir] do
+        System.put_env("BUMBLEBEE_CACHE_DIR", cache_dir)
       end
-    end
 
-    if failure_count > 0 do
-      exit({:shutdown, 1})
-    end
-  end
+      quiet = Keyword.get(opts, :quiet, false)
 
-  defp download_model(model, quiet) do
-    unless quiet do
-      IO.puts("Downloading: #{model.name}")
-      IO.puts("  Repository: #{model.repo}")
-      IO.puts("  Dimensions: #{model.dimensions}")
-    end
+      unless quiet do
+        IO.puts("\nBumblebee Model Downloader")
+        IO.puts("=" |> String.duplicate(50))
+        IO.puts("Cache directory: #{Bumblebee.cache_dir()}\n")
+      end
 
-    try do
-      # Load tokenizer (triggers download)
-      unless quiet, do: IO.write("  [1/2] Downloading tokenizer... ")
-      {:ok, _tokenizer} = Bumblebee.load_tokenizer({:hf, model.repo})
-      unless quiet, do: IO.puts("✓")
+      # Determine which models to download
+      models_to_download =
+        cond do
+          opts[:all] ->
+            Registry.all()
 
-      # Load model (triggers download)
-      unless quiet, do: IO.write("  [2/2] Downloading model... ")
-      {:ok, _model} = Bumblebee.load_model({:hf, model.repo})
-      unless quiet, do: IO.puts("✓")
+          opts[:models] ->
+            opts[:models]
+            |> String.split(",")
+            |> Enum.map(&String.trim/1)
+            |> Enum.map(&String.to_atom/1)
+            |> Enum.map(&Registry.get!/1)
 
-      unless quiet, do: IO.puts("  Status: Successfully downloaded\n")
-      :ok
-    rescue
-      error ->
-        unless quiet do
-          IO.puts("✗")
-          IO.puts("  Status: Failed - #{Exception.message(error)}\n")
+          true ->
+            [Registry.get!(Registry.default())]
         end
 
-        Logger.error("Failed to download model #{model.name}: #{Exception.message(error)}")
-        :error
+      unless quiet do
+        IO.puts("Models to download: #{length(models_to_download)}\n")
+      end
+
+      # Download each model
+      results =
+        Enum.map(models_to_download, fn model ->
+          download_model(model, quiet)
+        end)
+
+      # Summary
+      success_count = Enum.count(results, &(&1 == :ok))
+      failure_count = length(results) - success_count
+
+      unless quiet do
+        IO.puts(("\n" <> "=") |> String.duplicate(50))
+        IO.puts("Summary:")
+        IO.puts("  Success: #{success_count}")
+        IO.puts("  Failed:  #{failure_count}")
+
+        if failure_count > 0 do
+          IO.puts("\nSome models failed to download. Check the errors above.")
+        else
+          IO.puts("\nAll models downloaded successfully!")
+        end
+      end
+
+      if failure_count > 0 do
+        exit({:shutdown, 1})
+      end
+    end
+
+    defp download_model(model, quiet) do
+      unless quiet do
+        IO.puts("Downloading: #{model.name}")
+        IO.puts("  Repository: #{model.repo}")
+        IO.puts("  Dimensions: #{model.dimensions}")
+      end
+
+      try do
+        # Load tokenizer (triggers download)
+        unless quiet, do: IO.write("  [1/2] Downloading tokenizer... ")
+        {:ok, _tokenizer} = Bumblebee.load_tokenizer({:hf, model.repo})
+        unless quiet, do: IO.puts("✓")
+
+        # Load model (triggers download)
+        unless quiet, do: IO.write("  [2/2] Downloading model... ")
+        {:ok, _model} = Bumblebee.load_model({:hf, model.repo})
+        unless quiet, do: IO.puts("✓")
+
+        unless quiet, do: IO.puts("  Status: Successfully downloaded\n")
+        :ok
+      rescue
+        error ->
+          unless quiet do
+            IO.puts("✗")
+            IO.puts("  Status: Failed - #{Exception.message(error)}\n")
+          end
+
+          Logger.error("Failed to download model #{model.name}: #{Exception.message(error)}")
+          :error
+      end
+    end
+  else
+    @impl Mix.Task
+    def run(_args) do
+      Mix.raise(
+        "mix ragex.models.download requires the optional :bumblebee, :nx, and :exla dependencies, " <>
+          "which are not present in this build. Add them to your mix.exs deps to use this task."
+      )
     end
   end
 end

@@ -95,7 +95,7 @@ defmodule Ragex.Analysis.TypeInfo do
   """
   @spec types_for_file(String.t(), keyword()) :: {:ok, type_map()} | {:error, term()}
   def types_for_file(file, opts \\ []) do
-    case guarded(available?(), fn -> Typle.types_for_file(file, typle_opts(opts)) end) do
+    case guarded(available?(), fn -> call_types_for_file(file, typle_opts(opts)) end) do
       {:ok, map} when is_map(map) ->
         {:ok, Map.new(map, fn {pos, value} -> {pos, normalize(value)} end)}
 
@@ -125,7 +125,7 @@ defmodule Ragex.Analysis.TypeInfo do
   """
   @spec return_type(module(), atom(), non_neg_integer()) :: {:ok, term()} | {:error, term()}
   def return_type(module, function, arity) do
-    guarded(available?(), fn -> Typle.return_type(module, function, arity) end)
+    guarded(available?(), fn -> call_return_type(module, function, arity) end)
   end
 
   @doc """
@@ -199,6 +199,14 @@ defmodule Ragex.Analysis.TypeInfo do
   end
 
   # --- Private ---
+
+  if Code.ensure_loaded?(Typle) do
+    defp call_types_for_file(file, opts), do: Typle.types_for_file(file, opts)
+    defp call_return_type(module, function, arity), do: Typle.return_type(module, function, arity)
+  else
+    defp call_types_for_file(_file, _opts), do: {:error, :unavailable}
+    defp call_return_type(_module, _function, _arity), do: {:error, :unavailable}
+  end
 
   defp typle_opts(opts), do: Keyword.take(opts, [:unstable, :expr])
 
