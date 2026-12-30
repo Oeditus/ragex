@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.51.1] - 2026-12-30
+
+### Fixed
+
+- **Zero-warning compilation without optional dependencies.** Guarded all
+  compile-time calls to optional dependencies (`:image`, `:bumblebee`, `:nx`,
+  `:exla`, `:typle`) with `Code.ensure_loaded?/1` in `Ragex.Image`,
+  `Ragex.Embeddings.Bumblebee`, `Mix.Tasks.Ragex.Models.Download`,
+  `Ragex.Analysis.TypeInfo`, and `Mix.Tasks.Ragex.Typle.Spike`, returning
+  meaningful `{:error, reason}` tuples (or raising actionable `Mix.Error`
+  messages in Mix tasks) when those libraries are absent from the build.
+
 ## [0.51.0] - 2026-12-30
 
 ### Added
