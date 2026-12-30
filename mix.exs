@@ -148,17 +148,17 @@ defmodule Ragex.MixProject do
       # so `LOCAL_METASTATIC=1` can point it at the sibling checkout during
       # development.
       #
-      # 0.48.0 is the floor: it adds the Dart language adapter
+      # 0.48.1 is the floor: it ships the Dart language adapter
       # (`Metastatic.Adapters.Dart`, `package:analyzer` subprocess bridge +
       # `package:dart_style` unparser with Flutter widget classification in
-      # `Metastatic.Adapters.Dart.Flutter`) and aligns `Metastatic.Adapters.Cure`
+      # `Metastatic.Adapters.Dart.Flutter`) and serialises concurrent
+      # first-time Cure compiler loading; 0.48.0 aligned `Metastatic.Adapters.Cure`
       # (ToMeta and FromMeta) with Cure v0.37-v0.40 (fenced/line `:doc_comment`
       # nodes, `const`/`local const`, `termination_by`/`decreasing_by`, `obtain`,
       # `conv lhs/rhs`, `induction ... generalizing`, stacked decorators,
       # graded/implicit parameters, `public use`, `opaque type`, `let..in`,
       # operator placeholder lambdas, destructuring parameters, and lossless
-      # `:computed_use` distillation). 0.48.1 also serialises concurrent
-      # first-time Cure compiler loading.
+      # `:computed_use` distillation).
       #
       # Earlier floors folded into this one: 0.47.0 added the first-class C++
       # adapter (`Metastatic.Adapters.Cpp`, libclang subprocess bridge +
@@ -176,7 +176,7 @@ defmodule Ragex.MixProject do
           {:metastatic, path: "../metastatic", override: true}
 
         _ ->
-          {:metastatic, "~> 0.48"}
+          {:metastatic, "~> 0.48.1"}
       end,
       # LFE toolchain (`lfe_scan`, `lfe_io`, `lfe_comp`), which is *not* part
       # of OTP. `Metastatic.Adapters.Lfe` reaches it in-process and degrades to
