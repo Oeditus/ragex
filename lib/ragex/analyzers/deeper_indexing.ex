@@ -129,7 +129,7 @@ defmodule Ragex.Analyzers.DeeperIndexing do
     extract_strings_regex(source, ~r/"([^"\\]|\\.)*"/, 1)
   end
 
-  def extract_strings(source, :python) do
+  def extract_strings(source, lang) when lang in [:python, :dart] do
     # Triple-quoted strings first (greedy), then single/double quoted
     triple = extract_strings_regex(source, ~r/"""([\s\S]*?)"""|'''([\s\S]*?)'''/, 0)
 
@@ -251,8 +251,8 @@ defmodule Ragex.Analyzers.DeeperIndexing do
     extract_line_comments(source, ~r/^\s*#\s*(.*)$/)
   end
 
-  def extract_comments(source, lang) when lang in [:javascript, :typescript, :java] do
-    line_comments = extract_line_comments(source, ~r|^\s*//\s*(.*)$|)
+  def extract_comments(source, lang) when lang in [:javascript, :typescript, :java, :dart] do
+    line_comments = extract_line_comments(source, ~r|^\s*//+\s*(.*)$|)
 
     # Block comments: /* ... */
     block_comments =

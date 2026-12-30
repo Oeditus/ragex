@@ -192,6 +192,8 @@ defmodule Ragex.URLAnalyzer.GitFetcher do
       "src/main.rs",
       "main.go",
       "src/Main.java",
+      "pubspec.yaml",
+      "lib/main.dart",
       "Dockerfile"
     ]
 

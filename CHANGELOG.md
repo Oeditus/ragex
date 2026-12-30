@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Dart & Flutter support (aligned with `metastatic` 0.48+).**
+  - **Dart editor validator & formatter.** Added `Ragex.Editor.Validators.Dart`
+    (validates `.dart` files via `dart analyze --format=machine`, ignoring
+    warnings/lints, registered in `Ragex.Languages` for `:dart`) and
+    `dart format` detection in `Ragex.Editor.Formatter`.
+  - **Dart MetaAST extraction & deeper indexing.** `Ragex.Analyzers.MetaASTExtractor`
+    derives file-based module names for empty Dart `CompilationUnit` containers,
+    extracts `import`/`export`/`part` directives, resolves capitalized Dart
+    class receivers (`Point.origin()`), and classifies Flutter widgets
+    (`:stateless_widget`, `:stateful_widget`, `:state`, `:inherited_widget`,
+    `:render_object_widget`) via `Metastatic.Adapters.Dart.Flutter`.
+    `Ragex.Analyzers.DeeperIndexing` extracts Dart single/double/triple-quoted
+    strings and `//`, `///`, `/* ... */` comments.
+  - **Dart MetaAST refactoring.** `Ragex.Editor.Refactor.MetaAST` updates
+    superclass `:parent` references, capitalized `:variable` receivers,
+    constructor calls (`Point(...)` and `const Point(...)` via
+    `:dart_constructor`), and Dart `:type_annotation` return/parameter/variable
+    types when renaming Dart classes.
+  - **URL analyzer & cross-language retrieval.** Added `.dart` recognition to
+    `Ragex.URLAnalyzer.Classifier`, `Ragex.URLAnalyzer.WebFetcher`,
+    `Ragex.URLAnalyzer.GitFetcher` (`pubspec.yaml`, `lib/main.dart`), and
+    `Ragex.Retrieval.CrossLanguage`.
+
 ## [0.50.0] - 2026-12-15
 
 ### Added

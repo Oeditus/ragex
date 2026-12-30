@@ -146,6 +146,7 @@ defmodule Ragex.URLAnalyzer.WebFetcher do
       ".c",
       ".cpp",
       ".java",
+      ".dart",
       ".json",
       ".yaml",
       ".yml",

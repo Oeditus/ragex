@@ -29,7 +29,8 @@ defmodule Ragex.Analyzers.MetaASTExtractor do
   ## Usage
 
       alias Ragex.Analyzers.MetaASTExtractor
-      alias Metastatic.Document
+      alias Metastatic.Adapters.Dart.Flutter
+  alias Metastatic.Document
 
       {:ok, doc} = Ragex.LanguageSupport.parse_file("lib/my_module.ex")
       {:ok, result} = MetaASTExtractor.extract(doc, "lib/my_module.ex")
@@ -40,6 +41,7 @@ defmodule Ragex.Analyzers.MetaASTExtractor do
       result.imports    # => [%{from_module: "MyModule", to_module: "OtherModule", ...}]
   """
 
+  alias Metastatic.Adapters.Dart.Flutter
   alias Metastatic.Document
 
   @type context :: %{
@@ -120,18 +122,22 @@ defmodule Ragex.Analyzers.MetaASTExtractor do
   # and restore it on the way up.
 
   defp walk({:container, meta, body}, ctx, acc) when is_list(meta) and is_list(body) do
-    raw_name = Keyword.get(meta, :name, "unknown")
+    raw_name = container_name(meta, ctx.file)
     name = normalize_module_name(raw_name, ctx.language)
     line = node_line(meta)
     container_type = Keyword.get(meta, :container_type, :module)
     doc = Keyword.get(meta, :doc)
+
+    metadata =
+      %{container_type: container_type}
+      |> maybe_put_flutter_widget(ctx.language, {:container, meta, body})
 
     mod_entry = %{
       name: name,
       file: ctx.file,
       line: line,
       doc: doc,
-      metadata: %{container_type: container_type}
+      metadata: metadata
     }
 
     acc = %{acc | modules: [mod_entry | acc.modules]}
@@ -258,6 +264,15 @@ defmodule Ragex.Analyzers.MetaASTExtractor do
 
     acc = %{acc | calls: [call_entry | acc.calls]}
     {{:child_spec, meta, body}, acc}
+  end
+
+  # Dart import/export/part directives arrive as `:language_specific` nodes
+  # carrying the target URI in `original_dart["name"]`.
+  defp walk({:language_specific, meta, children}, %{language: :dart} = ctx, acc)
+       when is_list(meta) and is_list(children) do
+    acc = maybe_extract_dart_directive(meta, ctx, acc)
+    {children, acc} = walk_list(children, ctx, acc)
+    {{:language_specific, meta, children}, acc}
   end
 
   # Generic 3-tuple node: recurse into list children
@@ -438,7 +453,63 @@ defmodule Ragex.Analyzers.MetaASTExtractor do
     end
   end
 
+  # Dart static method calls (`Point.origin()`) carry the class name as a
+  # capitalized `:variable` receiver.
+  defp receiver_module({:variable, _meta, name}, :dart) when is_binary(name) do
+    if Regex.match?(~r/^[A-Z]/, name) do
+      normalize_module_name(name, :dart)
+    end
+  end
+
   defp receiver_module(_receiver, _language), do: nil
+
+  defp container_name(meta, file) do
+    case Keyword.get(meta, :name, "unknown") do
+      "" ->
+        case Path.basename(file, Path.extname(file)) do
+          "" -> "unknown"
+          base -> base
+        end
+
+      name ->
+        name
+    end
+  end
+
+  defp maybe_put_flutter_widget(metadata, :dart, container_node) do
+    case Flutter.widget_kind(container_node) do
+      {:ok, kind} -> Map.put(metadata, :flutter_widget, kind)
+      _ -> metadata
+    end
+  end
+
+  defp maybe_put_flutter_widget(metadata, _language, _container_node), do: metadata
+
+  defp maybe_extract_dart_directive(meta, ctx, acc) do
+    import_type =
+      case Keyword.get(meta, :dart_kind) do
+        "ImportDirective" -> :import
+        "ExportDirective" -> :export
+        "PartDirective" -> :part
+        _ -> nil
+      end
+
+    case {import_type, Keyword.get(meta, :original_dart)} do
+      {type, %{"name" => target}} when not is_nil(type) and is_binary(target) and target != "" ->
+        from_module = ctx.container || normalize_module_name("top_level", ctx.language)
+
+        import_entry = %{
+          from_module: from_module,
+          to_module: normalize_module_name(target, ctx.language),
+          type: type
+        }
+
+        %{acc | imports: [import_entry | acc.imports]}
+
+      _ ->
+        acc
+    end
+  end
 
   # The trailing segment of a possibly-qualified display name.
   defp bare_call_name(name) when is_binary(name) do

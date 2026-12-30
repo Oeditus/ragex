@@ -211,7 +211,7 @@ Ragex is an MCP (Model Context Protocol) server that analyzes codebases using co
       ▹ MCP Tools: `get_ai_usage`, `get_ai_cache_stats`<br/><br/>
     ▸ Metastatic Integration<br/>
       ▹ MetaAST Analyzer: Enhanced cross-language analysis via Metastatic library<br/>
-    ▹ Supported Languages: Elixir, Erlang, LFE, Python, Ruby, Haskell, JavaScript, TypeScript, Cure, March, Agda, Markdown<br/>
+    ▹ Supported Languages: Elixir, Erlang, LFE, Python, Ruby, Haskell, JavaScript, TypeScript, Java, Rust, Go, C++, Dart, SQL, Cure, March, Agda, Markdown<br/>
       ▹ Fallback Strategy: Graceful degradation to native analyzers<br/>
       ▹ Feature Flags: Configurable `use_metastatic` option<br/><br/>
     ▸ RAG Pipeline<br/>
@@ -1172,6 +1172,7 @@ Everything that’s supported by [`metastatic`](https://metastatic.hexdocs.pm)
 | Agda | `:agda` | `.agda`, `.lagda` | `agda.ex` | Subprocess Agda parser bridge (`priv/parsers/agda`) |
 | C++ | `:cpp` | `.cpp`, `.cxx`, `.cc`, `.hpp`, `.hxx`, `.ipp`, `.hh`, `.h` | `cpp.ex` | Subprocess libclang bridge (`priv/parsers/cpp`) with in-process unparser |
 | Cure | `:cure` | `.cure` | `cure.ex` | In-process BEAM modules with subprocess fallback |
+| Dart | `:dart` | `.dart` | `dart.ex` | Subprocess `package:analyzer` bridge (`priv/parsers/dart`, cached kernel snapshot) with `dart_style` unparser |
 | Elixir | `:elixir` | `.ex`, `.exs` | `elixir.ex` | Native Elixir `Code.string_to_quoted/2` |
 | Erlang | `:erlang` | `.erl`, `.hrl` | `erlang.ex` | Native BEAM `:erl_scan` and `:erl_parse` (round-trips via `:erl_pp`) |
 | Go | `:go` | `.go` | `go.ex` | Subprocess Go `go/parser` & `go/format` bridge (`priv/parsers/go`) |
@@ -1221,4 +1222,16 @@ refactors C++ free functions, methods, classes/structs/namespaces
 syntax via `clang++`/`g++`/`c++` (`Ragex.Editor.Validators.Cpp`), and formats
 with `clang-format` when installed. Pure C (`.c`) remains handled by SCIP
 (`:c_cpp` / `scip-clang`).
+
+**Dart & Flutter support.** Since `metastatic` 0.48 Dart (`.dart`) is parsed
+through the `package:analyzer` subprocess bridge (`Metastatic.Adapters.Dart`,
+compiled once to a cached kernel snapshot) and reified back to source with
+`package:dart_style`. Ragex extracts Dart modules/classes/mixins/enums/extensions,
+`import`/`export`/`part` directives, static class receivers, and Flutter widget
+classifications (`StatelessWidget`, `StatefulWidget`, `State`, `InheritedWidget`,
+`RenderObjectWidget`) via `Metastatic.Adapters.Dart.Flutter`; refactors Dart
+functions, methods, classes, constructors, superclasses, and type annotations;
+validates with `dart analyze --format=machine` (`Ragex.Editor.Validators.Dart`);
+formats with `dart format`; and keeps its `scip-dart` entry for precise
+cross-file symbol indexing.
 

@@ -27,6 +27,7 @@ defmodule Ragex.URLAnalyzer.Classifier do
     ".cpp",
     ".hpp",
     ".java",
+    ".dart",
     ".kt",
     ".swift",
     ".cs",

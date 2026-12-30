@@ -354,6 +354,7 @@ defmodule Ragex.Retrieval.CrossLanguage do
       String.ends_with?(file, ".py") -> :python
       String.ends_with?(file, [".js", ".jsx", ".ts", ".tsx"]) -> :javascript
       String.ends_with?(file, ".java") -> :java
+      String.ends_with?(file, ".dart") -> :dart
       true -> nil
     end
   end

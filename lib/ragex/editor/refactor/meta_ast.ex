@@ -229,26 +229,39 @@ defmodule Ragex.Editor.Refactor.MetaAST do
 
   # -- Module rename helpers --
 
-  # Rename container (module/class/struct/namespace) nodes
+  # Rename container (module/class/struct/namespace) nodes and superclass parents
   defp rename_mod_pre({:container, meta, body}, old_name, new_name) do
-    name = Keyword.get(meta, :name)
+    meta =
+      if Keyword.get(meta, :name) == old_name do
+        Keyword.put(meta, :name, new_name)
+      else
+        meta
+      end
 
-    if name == old_name do
-      {:container, Keyword.put(meta, :name, new_name), body}
-    else
-      {:container, meta, body}
-    end
+    meta =
+      if Keyword.get(meta, :parent) == old_name do
+        Keyword.put(meta, :parent, new_name)
+      else
+        meta
+      end
+
+    {:container, meta, body}
   end
 
-  # Rename C++ constructors and destructors when renaming their enclosing class/struct,
-  # and rewrite Cure metadata subtrees (`:clauses`, `:where`, `:termination_by`, `:decreasing_by`).
+  # Rename C++/Dart constructors and destructors when renaming their enclosing
+  # class/struct, update Dart return/parameter type annotations, and rewrite
+  # Cure metadata subtrees (`:clauses`, `:where`, `:termination_by`, `:decreasing_by`).
   defp rename_mod_pre({:function_def, meta, body}, old_name, new_name) do
     name = Keyword.get(meta, :name)
 
     meta =
-      transform_function_meta(meta, fn node ->
+      meta
+      |> transform_function_meta(fn node ->
         rename_mod_pre(node, old_name, new_name)
       end)
+      |> maybe_rename_dart_type_key(:dart_return_type, old_name, new_name)
+      |> maybe_rename_dart_type_key(:dart_type, old_name, new_name)
+      |> maybe_rename_param_types(old_name, new_name)
 
     cond do
       Keyword.get(meta, :constructor) == true and name == old_name ->
@@ -303,6 +316,7 @@ defmodule Ragex.Editor.Refactor.MetaAST do
       meta
       |> maybe_rename_receiver_module(old_name, new_name)
       |> maybe_rename_callee_module(old_name, new_name)
+      |> maybe_rename_dart_constructor(old_name, new_name)
 
     cond do
       String.starts_with?(call_name, old_name <> ".") ->
@@ -316,13 +330,29 @@ defmodule Ragex.Editor.Refactor.MetaAST do
       Keyword.get(meta, :constructor) == true and call_name == old_name ->
         {:function_call, Keyword.put(meta, :name, new_name), args}
 
+      Keyword.get(meta, :dart_has_target) == false and call_name == old_name ->
+        {:function_call, Keyword.put(meta, :name, new_name), args}
+
       true ->
         {:function_call, meta, args}
     end
   end
 
-  # Rename C++ scope-qualified identifiers (`OldNs::VAL`, `OldEnum::Item`).
+  # Rename Dart declared type annotations (`Point x`, `Point get()`).
+  defp rename_mod_pre({:type_annotation, meta, children}, old_name, new_name) do
+    rename_type_annotation({:type_annotation, meta, children}, old_name, new_name)
+  end
+
+  # Rename Dart type annotations attached to variable declarations/assignments.
+  defp rename_mod_pre({:assignment, meta, children}, old_name, new_name) do
+    {:assignment, maybe_rename_dart_type_key(meta, :dart_type, old_name, new_name), children}
+  end
+
+  # Rename C++ scope-qualified identifiers (`OldNs::VAL`, `OldEnum::Item`) and
+  # Dart type annotations on variable declarations.
   defp rename_mod_pre({:variable, meta, name}, old_name, new_name) when is_binary(name) do
+    meta = maybe_rename_dart_type_key(meta, :dart_type, old_name, new_name)
+
     if String.starts_with?(name, old_name <> "::") do
       suffix = String.slice(name, String.length(old_name)..-1//1)
       {:variable, meta, new_name <> suffix}
@@ -397,8 +427,73 @@ defmodule Ragex.Editor.Refactor.MetaAST do
       {:literal, recv_meta, ^old_name} ->
         Keyword.put(meta, :receiver, {:literal, recv_meta, new_name})
 
+      {:variable, recv_meta, ^old_name} ->
+        Keyword.put(meta, :receiver, {:variable, recv_meta, new_name})
+
       _ ->
         meta
+    end
+  end
+
+  defp maybe_rename_dart_constructor(meta, old_name, new_name) do
+    case Keyword.get(meta, :dart_constructor) do
+      {:variable, cmeta, ^old_name} ->
+        Keyword.put(meta, :dart_constructor, {:variable, cmeta, new_name})
+
+      {:type_annotation, _tmeta, _children} = type_node ->
+        Keyword.put(
+          meta,
+          :dart_constructor,
+          rename_type_annotation(type_node, old_name, new_name)
+        )
+
+      _ ->
+        meta
+    end
+  end
+
+  defp maybe_rename_dart_type_key(meta, key, old_name, new_name) do
+    case Keyword.get(meta, key) do
+      {:type_annotation, _tmeta, _children} = type_node ->
+        Keyword.put(meta, key, rename_type_annotation(type_node, old_name, new_name))
+
+      _ ->
+        meta
+    end
+  end
+
+  defp maybe_rename_param_types(meta, old_name, new_name) do
+    case Keyword.get(meta, :params) do
+      params when is_list(params) ->
+        updated =
+          Enum.map(params, fn
+            {:param, pmeta, pname} ->
+              {:param, maybe_rename_dart_type_key(pmeta, :dart_type, old_name, new_name), pname}
+
+            other ->
+              other
+          end)
+
+        Keyword.put(meta, :params, updated)
+
+      _ ->
+        meta
+    end
+  end
+
+  defp rename_type_annotation({:type_annotation, meta, children}, old_name, new_name) do
+    if Keyword.get(meta, :name) == old_name do
+      updated_meta =
+        meta
+        |> Keyword.put(:name, new_name)
+        |> Keyword.update(:original_dart, nil, fn
+          orig when is_map(orig) -> orig |> Map.put("name", new_name) |> Map.delete("source")
+          other -> other
+        end)
+
+      {:type_annotation, updated_meta, children}
+    else
+      {:type_annotation, meta, children}
     end
   end
 

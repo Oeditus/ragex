@@ -184,6 +184,14 @@ defmodule Ragex.Editor.Formatter do
     end
   end
 
+  defp detect_formatter(:dart, _path) do
+    if command_exists?("dart") do
+      {"dart", ["format"], []}
+    else
+      nil
+    end
+  end
+
   defp detect_formatter(_language, _path), do: nil
 
   defp run_formatter(command, args, path, opts) do

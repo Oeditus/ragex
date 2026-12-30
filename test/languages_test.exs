@@ -52,6 +52,7 @@ defmodule Ragex.LanguagesTest do
       assert Languages.validator(:ruby) == Ragex.Editor.Validators.Ruby
       assert Languages.validator(:rust) == Ragex.Editor.Validators.Rust
       assert Languages.validator(:cpp) == Ragex.Editor.Validators.Cpp
+      assert Languages.validator(:dart) == Ragex.Editor.Validators.Dart
       assert Languages.validator(:agda) == Ragex.Editor.Validators.Agda
     end
 
@@ -137,6 +138,15 @@ defmodule Ragex.LanguagesTest do
       assert Languages.has_adapter?(:rust)
       assert %{indexer: "rust-analyzer"} = Languages.scip_indexer(:rust)
     end
+
+    test "dart carries both an adapter and a SCIP indexer (Metastatic 0.48)" do
+      assert Languages.has_adapter?(:dart)
+      assert {:ok, Metastatic.Adapters.Dart} = Languages.get_adapter(:dart)
+      assert %{indexer: "scip-dart"} = Languages.scip_indexer(:dart)
+
+      assert %Language{language: :dart, experimental?: true, extensions: [".dart"]} =
+               Languages.get(:dart)
+    end
   end
 
   describe "detect_language/1" do
@@ -180,6 +190,10 @@ defmodule Ragex.LanguagesTest do
         assert Languages.detect_language("sample#{ext}") == :cpp
       end
     end
+
+    test "dart extension is detected (Metastatic 0.48)" do
+      assert Languages.detect_language("lib/main.dart") == :dart
+    end
   end
 
   describe "documentation languages" do
@@ -206,6 +220,7 @@ defmodule Ragex.LanguagesTest do
       assert ".go" in exts
       assert ".cpp" in exts
       assert ".hpp" in exts
+      assert ".dart" in exts
       refute ".c" in exts
     end
 

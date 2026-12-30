@@ -20,6 +20,7 @@ defmodule Ragex.LanguageSupport do
   - `:rust` -- `.rs`
   - `:go` -- `.go`
   - `:cpp` -- `.cpp`, `.cxx`, `.cc`, `.hpp`, `.hxx`, `.ipp`, `.hh`, `.h`
+  - `:dart` -- `.dart`
   - `:sql` -- `.sql`
   - `:cure` -- `.cure`
   - `:agda` -- `.agda`, `.lagda`
@@ -69,6 +70,17 @@ defmodule Ragex.LanguageSupport do
   parameters). `Ragex.Plugins.Languages.Cure` is registered by default and exposes
   Cure's 8 MCP tools (`compile_cure`, `parse_cure`, `type_check_cure`, `validate_syntax`,
   `get_syntax_help`, `get_stdlib_docs`, `get_proof_state`, `try_tactic`) plus `cure_doctor`.
+
+  Dart (and Flutter) is a first-class Metastatic language since Metastatic 0.48
+  (`Metastatic.Adapters.Dart`, `package:analyzer` subprocess bridge compiled to a
+  cached kernel snapshot with `package:dart_style` unparsing). It is flagged
+  `experimental` in the registry (requiring the Dart SDK) and keeps its `scip-dart`
+  entry for precise cross-file symbol indexing. `Ragex.Editor.Validators.Dart`
+  validates syntax and types via `dart analyze --format=machine`,
+  `Ragex.Editor.Formatter` formats with `dart format`, `MetaASTExtractor` extracts
+  imports/exports/parts, static class receivers, and Flutter widget classifications
+  (via `Metastatic.Adapters.Dart.Flutter`), and `Refactor.MetaAST` renames Dart
+  functions, methods, classes, constructors, superclasses, and type annotations.
 
   ## Usage
 

@@ -148,13 +148,17 @@ defmodule Ragex.MixProject do
       # so `LOCAL_METASTATIC=1` can point it at the sibling checkout during
       # development.
       #
-      # 0.48.0 is the floor: it aligns `Metastatic.Adapters.Cure` (ToMeta and
-      # FromMeta) with Cure v0.37-v0.40 (fenced/line `:doc_comment` nodes,
-      # `const`/`local const`, `termination_by`/`decreasing_by`, `obtain`,
+      # 0.48.0 is the floor: it adds the Dart language adapter
+      # (`Metastatic.Adapters.Dart`, `package:analyzer` subprocess bridge +
+      # `package:dart_style` unparser with Flutter widget classification in
+      # `Metastatic.Adapters.Dart.Flutter`) and aligns `Metastatic.Adapters.Cure`
+      # (ToMeta and FromMeta) with Cure v0.37-v0.40 (fenced/line `:doc_comment`
+      # nodes, `const`/`local const`, `termination_by`/`decreasing_by`, `obtain`,
       # `conv lhs/rhs`, `induction ... generalizing`, stacked decorators,
       # graded/implicit parameters, `public use`, `opaque type`, `let..in`,
       # operator placeholder lambdas, destructuring parameters, and lossless
-      # `:computed_use` distillation).
+      # `:computed_use` distillation). 0.48.1 also serialises concurrent
+      # first-time Cure compiler loading.
       #
       # Earlier floors folded into this one: 0.47.0 added the first-class C++
       # adapter (`Metastatic.Adapters.Cpp`, libclang subprocess bridge +
@@ -539,6 +543,7 @@ defmodule Ragex.MixProject do
         Ragex.Editor.Validators.Agda,
         Ragex.Editor.Validators.Cpp,
         Ragex.Editor.Validators.Cure,
+        Ragex.Editor.Validators.Dart,
         Ragex.Editor.Validators.Elixir,
         Ragex.Editor.Validators.Erlang,
         Ragex.Editor.Validators.Java,
