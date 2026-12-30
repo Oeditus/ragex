@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.51.0] - 2026-12-30
 
 ### Added
 
@@ -31,6 +31,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `Ragex.URLAnalyzer.Classifier`, `Ragex.URLAnalyzer.WebFetcher`,
     `Ragex.URLAnalyzer.GitFetcher` (`pubspec.yaml`, `lib/main.dart`), and
     `Ragex.Retrieval.CrossLanguage`.
+
+## [0.50.1] - 2026-12-18
+
+### Fixed
+
+- **Git fetcher bug fix** in `Ragex.URLAnalyzer.GitFetcher`.
+- **Dependency updates** in `mix.lock`.
 
 ## [0.50.0] - 2026-12-15
 
