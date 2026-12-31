@@ -450,7 +450,7 @@ defmodule Ragex.AI.Provider.Anthropic do
     case lines do
       ["event: message_start", "data: " <> json] ->
         # Extract usage from message_start
-        with {:ok, data} <- Jason.decode(json),
+        with {:ok, data} <- Ragex.JSON.decode(json),
              %{"message" => %{"usage" => usage}} <- data do
           parse_usage_data(usage)
         else
@@ -459,7 +459,7 @@ defmodule Ragex.AI.Provider.Anthropic do
 
       ["event: content_block_start", "data: " <> json] ->
         # Track which block type we're entering (thinking vs text)
-        with {:ok, data} <- Jason.decode(json),
+        with {:ok, data} <- Ragex.JSON.decode(json),
              %{"content_block" => %{"type" => block_type}} <- data do
           {:block_start, block_type}
         else
@@ -470,7 +470,7 @@ defmodule Ragex.AI.Provider.Anthropic do
         {:block_stop}
 
       ["event: content_block_delta", "data: " <> json] ->
-        with {:ok, data} <- Jason.decode(json),
+        with {:ok, data} <- Ragex.JSON.decode(json),
              %{"delta" => delta} <- data do
           case delta do
             %{"type" => "thinking_delta", "thinking" => text} ->
@@ -491,7 +491,7 @@ defmodule Ragex.AI.Provider.Anthropic do
 
       ["event: message_delta", "data: " <> json] ->
         # Extract final usage
-        with {:ok, data} <- Jason.decode(json),
+        with {:ok, data} <- Ragex.JSON.decode(json),
              usage when not is_nil(usage) <- get_in(data, ["usage"]) do
           parse_usage_data(usage)
         else

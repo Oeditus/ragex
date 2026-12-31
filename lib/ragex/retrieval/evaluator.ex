@@ -288,13 +288,7 @@ defmodule Ragex.Retrieval.Evaluator do
   defp gain(grade), do: :math.pow(2, grade) - 1
 
   defp decode_json(content) do
-    {:ok, :json.decode(content)}
-  rescue
-    _ ->
-      case Jason.decode(content) do
-        {:ok, _} = ok -> ok
-        {:error, _} = err -> err
-      end
+    Ragex.JSON.decode(content)
   end
 
   defp parse_golden_query(%{"query" => query, "relevant" => relevant}) do

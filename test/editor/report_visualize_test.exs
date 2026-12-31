@@ -44,7 +44,7 @@ defmodule Ragex.Editor.ReportVisualizeTest do
       {:ok, report} = Report.generate(data, :json)
 
       assert is_binary(report)
-      decoded = Jason.decode!(report)
+      decoded = Ragex.JSON.decode!(report)
       assert decoded["operation"] == "rename_function"
       assert decoded["status"] == "success"
       assert decoded["stats"]["files_modified"] == 2

@@ -109,7 +109,7 @@ defmodule Ragex.MCP.SingleRequest do
           content: [
             %{
               type: "text",
-              text: Jason.encode!(result)
+              text: Ragex.JSON.encode!(result)
             }
           ]
         }

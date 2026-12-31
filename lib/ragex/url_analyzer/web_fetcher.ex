@@ -71,7 +71,7 @@ defmodule Ragex.URLAnalyzer.WebFetcher do
       headings: endpoints,
       code_blocks: [],
       links: [],
-      extracted_text: Jason.encode!(body, pretty: true) |> String.slice(0, 5000),
+      extracted_text: Ragex.JSON.encode!(body, pretty: true) |> String.slice(0, 5000),
       summary: %{
         overview: "API Specification or JSON document containing #{length(keys)} top-level keys.",
         endpoints_count: length(endpoints)
@@ -80,7 +80,7 @@ defmodule Ragex.URLAnalyzer.WebFetcher do
   end
 
   defp parse_json_content(body, url) when is_binary(body) do
-    case Jason.decode(body) do
+    case Ragex.JSON.decode(body) do
       {:ok, decoded} -> parse_json_content(decoded, url)
       _ -> parse_raw_text(body)
     end

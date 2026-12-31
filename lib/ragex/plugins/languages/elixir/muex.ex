@@ -338,7 +338,7 @@ defmodule Ragex.Plugins.Languages.Elixir.Muex do
   end
 
   defp decode(json) do
-    case Jason.decode(json) do
+    case Ragex.JSON.decode(json) do
       {:ok, decoded} when is_map(decoded) -> {:ok, decoded}
       {:ok, other} -> {:error, {:invalid_report, other}}
       {:error, reason} -> {:error, {:invalid_json, reason}}

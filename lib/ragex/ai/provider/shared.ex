@@ -141,7 +141,7 @@ defmodule Ragex.AI.Provider.Shared do
   end
 
   defp format_api_tool_args(args) when is_binary(args), do: args
-  defp format_api_tool_args(args) when is_map(args), do: Jason.encode!(args)
+  defp format_api_tool_args(args) when is_map(args), do: Ragex.JSON.encode!(args)
   defp format_api_tool_args(_), do: "{}"
 
   @doc """

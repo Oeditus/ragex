@@ -357,7 +357,7 @@ defmodule Ragex.RAG.Pipeline do
 
     # Try to parse JSON content if present
     parsed_content =
-      case Jason.decode(content || "") do
+      case Ragex.JSON.decode(content || "") do
         {:ok, json} -> json
         {:error, _} -> content
       end

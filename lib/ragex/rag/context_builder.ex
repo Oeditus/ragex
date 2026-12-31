@@ -83,7 +83,7 @@ defmodule Ragex.RAG.ContextBuilder do
 
     context =
       %{results: entries, total: length(entries)}
-      |> Jason.encode!()
+      |> Ragex.JSON.encode!()
       |> truncate_if_needed(max_length)
 
     {:ok, context}
@@ -98,7 +98,7 @@ defmodule Ragex.RAG.ContextBuilder do
 
     context =
       %{results: entries, total: length(entries), format: "ast"}
-      |> Jason.encode!()
+      |> Ragex.JSON.encode!()
       |> truncate_if_needed(max_length)
 
     {:ok, context}

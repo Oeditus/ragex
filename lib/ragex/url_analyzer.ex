@@ -54,7 +54,7 @@ defmodule Ragex.URLAnalyzer do
       target_type: report.target_type,
       analyzed_at: report.analyzed_at,
       title: report.metadata[:title] || report.url,
-      summary: Jason.encode!(report.summary)
+      summary: Ragex.JSON.encode!(report.summary)
     }
 
     try do

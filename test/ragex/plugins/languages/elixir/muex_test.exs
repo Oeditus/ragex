@@ -206,7 +206,7 @@ defmodule Ragex.Plugins.Languages.Elixir.MuexTest do
     end
 
     test "the fixture is valid JSON round-trippable", %{report: report} do
-      assert {:ok, decoded} = report |> Jason.encode!() |> Jason.decode()
+      assert {:ok, decoded} = report |> Ragex.JSON.encode!() |> Ragex.JSON.decode()
       assert length(decoded["results"]) == 3
     end
   end

@@ -265,7 +265,7 @@ defmodule Mix.Tasks.Ragex.Audit do
                 opts
               )
 
-            encoded = Jason.encode!(json_report, pretty: true)
+            encoded = Ragex.JSON.encode!(json_report, pretty: true)
 
             case output_file do
               nil ->

@@ -218,7 +218,7 @@ defmodule Ragex.AI.Provider.ThinkingParsingTest do
         String.starts_with?(event, "data: ") ->
           json_str = String.trim_leading(event, "data: ")
 
-          case Jason.decode(json_str) do
+          case Ragex.JSON.decode(json_str) do
             {:ok, %{"choices" => [choice | _]}} ->
               delta = choice["delta"] || %{}
               content = delta["content"] || ""

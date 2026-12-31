@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.51.2] - 2026-12-31
+
+### Fixed
+
+- **Elixir alias resolution and call-site tracking in `find_callers`.**
+  - Added `Ragex.Analyzers.ElixirAliases` (wired into `Ragex.Analyzers.Metastatic`)
+    to resolve literal Elixir `alias` / `as:` bindings, grouped aliases,
+    function-scoped aliases, and nested receivers without macro expansion or
+    code evaluation.
+  - Added `Ragex.Graph.CallEdges` (and `Ragex.Graph.Store.build_call_edges/1`)
+    to deduplicate `:calls` edges per `{from, to}` pair while preserving sorted
+    unique `call_lines` metadata (persisted in both ETS and DLLB backends) and
+    surfacing `call_sites` in `find_callers` responses.
+
+### Changed
+
+- **Replaced `Jason` with OTP `:json`.** Added `Ragex.JSON` backed by Erlang/OTP's
+  built-in `:json` module, removed the direct `:jason` dependency from `mix.exs`,
+  and migrated all JSON encoding/decoding call sites and `Plug.Parsers` across
+  `lib/` and `test/`.
+
 ## [0.51.1] - 2026-12-30
 
 ### Fixed

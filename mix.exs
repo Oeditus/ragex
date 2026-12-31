@@ -12,7 +12,7 @@ defmodule Ragex.MixProject do
   use Mix.Project
 
   @app :ragex
-  @version "0.51.1"
+  @version "0.51.2"
   @source_url "https://github.com/Oeditus/ragex"
 
   def project do
@@ -114,7 +114,6 @@ defmodule Ragex.MixProject do
   defp deps do
     [
       # Core dependencies
-      {:jason, "~> 1.4"},
       {:file_system, "~> 1.0"},
       # dllb multi-model database client
       # if(File.dir?("../dllb_ex") or not is_nil(System.get_env("LOCAL_DLLB")),

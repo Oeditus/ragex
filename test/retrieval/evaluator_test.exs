@@ -243,7 +243,7 @@ defmodule Ragex.Retrieval.EvaluatorTest do
 
     test "parses a valid JSON golden file" do
       json =
-        Jason.encode!([
+        Ragex.JSON.encode!([
           %{
             query: "parse HTTP",
             relevant: [

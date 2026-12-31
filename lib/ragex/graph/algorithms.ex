@@ -681,7 +681,7 @@ defmodule Ragex.Graph.Algorithms do
 
   defp maybe_put_edge_node(acc, raw_id, encoded)
        when is_binary(raw_id) and is_binary(encoded) and encoded != "" do
-    case Jason.decode(encoded) do
+    case Ragex.JSON.decode(encoded) do
       {:ok, %{"type" => "function", "module" => mod, "name" => name, "arity" => arity}}
       when is_binary(mod) and is_binary(name) and is_integer(arity) ->
         Map.put(acc, raw_id, {:function, String.to_atom(mod), String.to_atom(name), arity})
@@ -904,7 +904,7 @@ defmodule Ragex.Graph.Algorithms do
 
       # Export for D3.js visualization
       {:ok, json} = export_d3_json()
-      File.write!("graph.json", Jason.encode!(json))
+      File.write!("graph.json", Ragex.JSON.encode!(json))
   """
   @spec export_d3_json(keyword()) :: {:ok, map()} | {:error, String.t()}
   def export_d3_json(opts \\ []) do

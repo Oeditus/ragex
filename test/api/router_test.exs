@@ -11,7 +11,7 @@ defmodule Ragex.API.RouterTest do
     test "returns 200 with status ok" do
       conn = conn(:get, "/api/health") |> Router.call(@opts)
       assert conn.status == 200
-      body = Jason.decode!(conn.resp_body)
+      body = Ragex.JSON.decode!(conn.resp_body)
       assert body["status"] == "ok"
       assert is_binary(body["version"])
     end
@@ -21,14 +21,14 @@ defmodule Ragex.API.RouterTest do
     test "returns 200 with tool list" do
       conn = conn(:get, "/api/tools") |> Router.call(@opts)
       assert conn.status == 200
-      body = Jason.decode!(conn.resp_body)
+      body = Ragex.JSON.decode!(conn.resp_body)
       assert is_list(body["tools"])
       assert body["tools"] != []
     end
 
     test "each tool has name and description" do
       conn = conn(:get, "/api/tools") |> Router.call(@opts)
-      body = Jason.decode!(conn.resp_body)
+      body = Ragex.JSON.decode!(conn.resp_body)
 
       Enum.each(body["tools"], fn tool ->
         assert is_binary(tool["name"])
@@ -41,7 +41,7 @@ defmodule Ragex.API.RouterTest do
     test "returns valid OpenAPI 3.0 spec" do
       conn = conn(:get, "/api/openapi.json") |> Router.call(@opts)
       assert conn.status == 200
-      body = Jason.decode!(conn.resp_body)
+      body = Ragex.JSON.decode!(conn.resp_body)
       assert body["openapi"] == "3.0.3"
       assert is_map(body["info"])
       assert is_map(body["paths"])
@@ -49,7 +49,7 @@ defmodule Ragex.API.RouterTest do
 
     test "spec includes tool endpoints" do
       conn = conn(:get, "/api/openapi.json") |> Router.call(@opts)
-      body = Jason.decode!(conn.resp_body)
+      body = Ragex.JSON.decode!(conn.resp_body)
       paths = body["paths"]
       assert Map.has_key?(paths, "/api/tools/analyze_file")
       assert Map.has_key?(paths, "/api/tools/semantic_search")
@@ -57,7 +57,7 @@ defmodule Ragex.API.RouterTest do
 
     test "spec includes health endpoint" do
       conn = conn(:get, "/api/openapi.json") |> Router.call(@opts)
-      body = Jason.decode!(conn.resp_body)
+      body = Ragex.JSON.decode!(conn.resp_body)
       assert Map.has_key?(body["paths"], "/api/health")
     end
   end
@@ -70,7 +70,7 @@ defmodule Ragex.API.RouterTest do
         |> Router.call(@opts)
 
       assert conn.status == 422
-      body = Jason.decode!(conn.resp_body)
+      body = Ragex.JSON.decode!(conn.resp_body)
       assert body["error"] =~ "Unknown tool"
     end
 
@@ -81,7 +81,7 @@ defmodule Ragex.API.RouterTest do
         |> Router.call(@opts)
 
       assert conn.status == 200
-      body = Jason.decode!(conn.resp_body)
+      body = Ragex.JSON.decode!(conn.resp_body)
       assert is_integer(body["node_count"])
     end
 
@@ -92,7 +92,7 @@ defmodule Ragex.API.RouterTest do
         |> Router.call(@opts)
 
       assert conn.status == 200
-      body = Jason.decode!(conn.resp_body)
+      body = Ragex.JSON.decode!(conn.resp_body)
       assert is_list(body["nodes"])
     end
   end
@@ -101,7 +101,7 @@ defmodule Ragex.API.RouterTest do
     test "returns 404 for unknown routes" do
       conn = conn(:get, "/unknown/path") |> Router.call(@opts)
       assert conn.status == 404
-      body = Jason.decode!(conn.resp_body)
+      body = Ragex.JSON.decode!(conn.resp_body)
       assert body["error"] == "Not found"
     end
   end

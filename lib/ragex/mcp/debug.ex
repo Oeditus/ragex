@@ -77,7 +77,7 @@ defmodule Ragex.MCP.Debug do
   @spec test_message(map()) :: {:ok, map()} | {:error, term()}
   def test_message(message) when is_map(message) do
     # Encode the message
-    {:ok, json_request} = Jason.encode(message)
+    {:ok, json_request} = Ragex.JSON.encode(message)
     Logger.debug("Request: #{json_request}")
 
     # Decode it (simulating stdin)
@@ -92,7 +92,7 @@ defmodule Ragex.MCP.Debug do
     case Protocol.encode(response) do
       {:ok, json_response} ->
         Logger.info("✓ Response: #{json_response}")
-        {:ok, Jason.decode!(json_response)}
+        {:ok, Ragex.JSON.decode!(json_response)}
 
       {:error, reason} ->
         Logger.error("✗ Encoding failed: #{inspect(reason)}")
@@ -162,7 +162,7 @@ defmodule Ragex.MCP.Debug do
           content: [
             %{
               type: "text",
-              text: Jason.encode!(result)
+              text: Ragex.JSON.encode!(result)
             }
           ]
         }

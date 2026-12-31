@@ -310,7 +310,7 @@ defmodule Ragex.AI.Provider.DeepSeekR1 do
   defp parse_tool_calls(tool_calls) when is_list(tool_calls) do
     Enum.map(tool_calls, fn tc ->
       arguments =
-        case Jason.decode(tc["function"]["arguments"] || "{}") do
+        case Ragex.JSON.decode(tc["function"]["arguments"] || "{}") do
           {:ok, args} -> args
           _ -> %{}
         end
@@ -403,7 +403,7 @@ defmodule Ragex.AI.Provider.DeepSeekR1 do
   defp parse_deepseek_event("data: [DONE]" <> _), do: {:done, "stop", nil}
 
   defp parse_deepseek_event("data: " <> json_str) do
-    with {:ok, data} <- Jason.decode(String.trim(json_str)),
+    with {:ok, data} <- Ragex.JSON.decode(String.trim(json_str)),
          %{"choices" => [choice | _]} <- data do
       delta = choice["delta"] || %{}
       content = delta["content"] || ""

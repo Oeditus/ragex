@@ -297,7 +297,7 @@ defmodule Ragex.AI.Provider.Ollama do
 
         {chunks, new_state} =
           Enum.flat_map_reduce(lines, %{state | buffer: remaining}, fn line, acc ->
-            case Jason.decode(line) do
+            case Ragex.JSON.decode(line) do
               {:ok, %{"response" => content, "done" => false}} ->
                 classify_ollama_content(content, acc)
 

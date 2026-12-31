@@ -110,7 +110,7 @@ defmodule Ragex.Editor.Diff do
   def format_diff(diff_result, :json, _opts) do
     # Convert tuples to JSON-friendly format
     json_friendly = diff_result_to_json(diff_result)
-    {:ok, Jason.encode!(json_friendly)}
+    {:ok, Ragex.JSON.encode!(json_friendly)}
   rescue
     error -> {:error, "Failed to encode JSON: #{inspect(error)}"}
   end
@@ -471,7 +471,7 @@ defmodule Ragex.Editor.Diff do
 
           :json ->
             {:ok, formatted} = format_diff(diff_result, :json)
-            json_data = Jason.decode!(formatted, keys: :atoms)
+            json_data = Ragex.JSON.decode!(formatted, keys: :atoms)
             Map.put(result, :json_diff, json_data)
 
           :html ->

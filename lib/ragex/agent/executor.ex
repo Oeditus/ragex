@@ -550,7 +550,7 @@ defmodule Ragex.Agent.Executor do
       )
 
     with {:ok, messages} <- Memory.get_context(state.session_id, context_opts(state)) do
-      File.write!("/tmp/forced_messages.json", Jason.encode!(messages, pretty: true))
+      File.write!("/tmp/forced_messages.json", Ragex.JSON.encode!(messages, pretty: true))
 
       case call_llm(%{state | tools: []}, messages) do
         {:ok, response} ->
@@ -612,7 +612,7 @@ defmodule Ragex.Agent.Executor do
       with %{error_details: [_ | _]} = result <- result,
            do: update_in(result, [:error_details, Access.all(), :reason], &format_reason/1)
 
-    case Jason.encode(result_str, pretty: true) do
+    case Ragex.JSON.encode(result_str, pretty: true) do
       {:ok, encoded} -> encoded
       {:error, _} -> inspect(result_str, limit: :infinity, pretty: true)
     end
@@ -623,7 +623,7 @@ defmodule Ragex.Agent.Executor do
   end
 
   defp encode_tool_result({:error, reason}) do
-    Jason.encode!(%{error: true, reason: inspect(reason)})
+    Ragex.JSON.encode!(%{error: true, reason: inspect(reason)})
   end
 
   # Console output helpers
@@ -646,7 +646,7 @@ defmodule Ragex.Agent.Executor do
 
     Enum.each(tool_calls, fn tc ->
       args_str =
-        case Jason.encode(tc.arguments, pretty: true) do
+        case Ragex.JSON.encode(tc.arguments, pretty: true) do
           {:ok, s} -> s
           _ -> inspect(tc.arguments)
         end

@@ -217,7 +217,7 @@ defmodule Mix.Tasks.Ragex.Assess do
             summary: build_summary(filtered_issues)
           }
 
-          encoded = Jason.encode!(json_data, pretty: true)
+          encoded = Ragex.JSON.encode!(json_data, pretty: true)
 
           case output_file do
             nil ->

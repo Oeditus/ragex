@@ -145,7 +145,7 @@ defmodule Ragex.Retrieval.Reranker do
       |> String.trim()
       |> extract_json_array()
 
-    case Jason.decode(json_str || "[]") do
+    case Ragex.JSON.decode(json_str || "[]") do
       {:ok, list} when is_list(list) ->
         scores =
           Map.new(list, fn item ->

@@ -35,6 +35,7 @@ defmodule Ragex.Analyzers.Metastatic do
   require Logger
   alias MetaCredo.Analysis.Complexity
   alias Metastatic.Document
+  alias Ragex.Analyzers.ElixirAliases
   alias Ragex.Analyzers.MetaASTExtractor
 
   @impl true
@@ -45,6 +46,7 @@ defmodule Ragex.Analyzers.Metastatic do
       {:ok, doc} ->
         doc
         |> analyze_via_meta_ast(file_path)
+        |> ElixirAliases.resolve(source, language)
         |> ensure_document_entity(file_path, language)
 
       {:error, reason} ->

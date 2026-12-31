@@ -469,7 +469,7 @@ defmodule Ragex.LanguageSupport do
   end
 
   defp decode_vendored_js_output(output, language, content) do
-    case Jason.decode(output) do
+    case Ragex.JSON.decode(output) do
       {:ok, %{"ok" => true, "ast" => ast}} ->
         adapter =
           if language == :typescript,

@@ -37,7 +37,7 @@ defmodule Ragex.Analysis.SecurityTest do
     end
     
     def process(data) do
-      case Jason.decode(data) do
+      case Ragex.JSON.decode(data) do
         {:ok, result} -> result
         {:error, _} -> nil
       end

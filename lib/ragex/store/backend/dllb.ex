@@ -274,7 +274,7 @@ defmodule Ragex.Store.Backend.Dllb do
       case Map.get(normalized_data, :ast_serialized) || Map.get(normalized_data, "ast_serialized") do
         nil ->
           try do
-            Jason.encode!(plain_data)
+            Ragex.JSON.encode!(plain_data)
           rescue
             _ -> nil
           end
@@ -465,7 +465,7 @@ defmodule Ragex.Store.Backend.Dllb do
       :structure_embedding,
       :docstring_embedding
     ])
-    |> Jason.encode!()
+    |> Ragex.JSON.encode!()
   rescue
     _ -> nil
   end
@@ -496,6 +496,15 @@ defmodule Ragex.Store.Backend.Dllb do
     to_id = node_to_dllb_id(to_node)
     weight = Keyword.get(opts, :weight, 1.0)
     metadata = Keyword.get(opts, :metadata, %{})
+
+    metadata =
+      case metadata do
+        %{call_lines: lines} when is_list(lines) ->
+          %{metadata | call_lines: Ragex.JSON.encode!(lines)}
+
+        _ ->
+          metadata
+      end
 
     props =
       metadata
@@ -1005,7 +1014,7 @@ defmodule Ragex.Store.Backend.Dllb do
   defp legacy_node_to_dllb_id(_), do: nil
 
   defp encode_edge_node({:function, mod, name, arity}) do
-    Jason.encode!(%{
+    Ragex.JSON.encode!(%{
       "type" => "function",
       "module" => atom_or_string(mod),
       "name" => atom_or_string(name),
@@ -1018,11 +1027,11 @@ defmodule Ragex.Store.Backend.Dllb do
   end
 
   defp encode_edge_node({:module, name}) do
-    Jason.encode!(%{"type" => "module", "name" => atom_or_string(name)})
+    Ragex.JSON.encode!(%{"type" => "module", "name" => atom_or_string(name)})
   end
 
   defp encode_edge_node({type, id}) when is_atom(type) do
-    Jason.encode!(%{"type" => Atom.to_string(type), "id" => atom_or_string(id)})
+    Ragex.JSON.encode!(%{"type" => Atom.to_string(type), "id" => atom_or_string(id)})
   end
 
   defp encode_edge_node(other), do: inspect(other)
@@ -1035,7 +1044,7 @@ defmodule Ragex.Store.Backend.Dllb do
     encoded = unwrap_typed(encoded_raw)
 
     with json when is_binary(json) and json != "" <- encoded,
-         {:ok, decoded} <- Jason.decode(json),
+         {:ok, decoded} <- Ragex.JSON.decode(json),
          {:ok, node} <- decode_edge_node_map(decoded) do
       node
     else
@@ -1088,7 +1097,13 @@ defmodule Ragex.Store.Backend.Dllb do
 
   defp extract_edge_metadata(row) when is_map(row) do
     weight = unwrap_typed(row["weight"]) || 1.0
-    %{weight: weight}
+
+    with value when is_binary(value) <- unwrap_typed(row["call_lines"]),
+         {:ok, lines} when is_list(lines) <- Ragex.JSON.decode(value) do
+      %{weight: weight, call_lines: lines}
+    else
+      _ -> %{weight: weight}
+    end
   end
 
   defp row_to_node_entry(row, data) do
@@ -1156,11 +1171,11 @@ defmodule Ragex.Store.Backend.Dllb do
       json when is_binary(json) and json != "" ->
         decoded =
           try do
-            Jason.decode!(json, keys: :atoms)
+            Ragex.JSON.decode!(json, keys: :atoms)
           rescue
             _ ->
               try do
-                Jason.decode!(json)
+                Ragex.JSON.decode!(json)
               rescue
                 _ -> %{}
               end

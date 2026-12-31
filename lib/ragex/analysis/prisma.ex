@@ -235,7 +235,7 @@ defmodule Ragex.Analysis.Prisma do
         if String.trim(output) == "", do: {:ok, []}, else: {:error, {:invalid_json, output}}
 
       json ->
-        case Jason.decode(json) do
+        case Ragex.JSON.decode(json) do
           {:ok, list} when is_list(list) -> {:ok, Enum.map(list, &normalize/1)}
           {:ok, other} -> {:error, {:invalid_json, other}}
           {:error, _} -> {:error, {:invalid_json, json}}

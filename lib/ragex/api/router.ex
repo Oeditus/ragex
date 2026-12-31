@@ -32,7 +32,7 @@ defmodule Ragex.API.Router do
   alias Ragex.MCP.Telemetry, as: MCPTelemetry
 
   plug(:match)
-  plug(Plug.Parsers, parsers: [:json], json_decoder: Jason)
+  plug(Plug.Parsers, parsers: [:json], json_decoder: Ragex.JSON)
   plug(Ragex.API.Auth)
   plug(:dispatch)
 
@@ -55,7 +55,7 @@ defmodule Ragex.API.Router do
   # List available tools
   get "/api/tools" do
     result = Tools.list_tools()
-    body = Jason.encode!(result)
+    body = Ragex.JSON.encode!(result)
 
     conn
     |> put_resp_content_type("application/json")
@@ -65,7 +65,7 @@ defmodule Ragex.API.Router do
   # OpenAPI specification
   get "/api/openapi.json" do
     spec = OpenAPI.generate()
-    body = Jason.encode!(spec)
+    body = Ragex.JSON.encode!(spec)
 
     conn
     |> put_resp_content_type("application/json")
@@ -78,28 +78,28 @@ defmodule Ragex.API.Router do
 
     case MCPTelemetry.execute(tool_name, fn -> Tools.call_tool(tool_name, arguments) end) do
       {:ok, result} ->
-        body = result |> json_safe() |> Jason.encode!()
+        body = result |> json_safe() |> Ragex.JSON.encode!()
 
         conn
         |> put_resp_content_type("application/json")
         |> send_resp(200, body)
 
       {:error, reason} when is_binary(reason) ->
-        body = Jason.encode!(%{error: reason})
+        body = Ragex.JSON.encode!(%{error: reason})
 
         conn
         |> put_resp_content_type("application/json")
         |> send_resp(422, body)
 
       {:error, reason} when is_map(reason) ->
-        body = reason |> json_safe() |> Jason.encode!()
+        body = reason |> json_safe() |> Ragex.JSON.encode!()
 
         conn
         |> put_resp_content_type("application/json")
         |> send_resp(422, body)
 
       {:error, reason} ->
-        body = Jason.encode!(%{error: inspect(reason)})
+        body = Ragex.JSON.encode!(%{error: inspect(reason)})
 
         conn
         |> put_resp_content_type("application/json")
@@ -109,7 +109,7 @@ defmodule Ragex.API.Router do
 
   # Catch-all
   match _ do
-    body = Jason.encode!(%{error: "Not found", path: conn.request_path})
+    body = Ragex.JSON.encode!(%{error: "Not found", path: conn.request_path})
 
     conn
     |> put_resp_content_type("application/json")

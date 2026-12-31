@@ -78,6 +78,7 @@ defmodule Ragex.MCP.Handlers.Tools do
   alias Ragex.Embeddings.Bumblebee
   alias Ragex.Embeddings.Helper, as: EmbeddingsHelper
   alias Ragex.Graph.Algorithms
+  alias Ragex.Graph.CallEdges
   alias Ragex.Graph.Store
   alias Ragex.MCP.Server, as: MCPServer
   alias Ragex.NodeFormatter
@@ -3174,7 +3175,8 @@ defmodule Ragex.MCP.Handlers.Tools do
       end)
       |> Enum.uniq()
 
-    # Enrich caller data with file/line information
+    locations = CallEdges.by_caller(incoming_edges)
+
     enriched_callers =
       Enum.map(caller_ids, fn caller_id ->
         case caller_id do
@@ -3189,7 +3191,13 @@ defmodule Ragex.MCP.Handlers.Tools do
               function: Atom.to_string(caller_func),
               arity: caller_arity,
               file: node_data[:file],
-              line: node_data[:line]
+              line: node_data[:line],
+              call_sites:
+                locations
+                |> Map.get(caller_id, [])
+                |> Enum.uniq()
+                |> Enum.sort()
+                |> Enum.map(&%{file: node_data[:file], line: &1})
             }
 
           _ ->
@@ -3405,16 +3413,7 @@ defmodule Ragex.MCP.Handlers.Tools do
       )
     end)
 
-    # Store call relationships
-    Enum.each(calls, fn call ->
-      to_module = call.to_module || call.from_module
-
-      Store.add_edge(
-        {:function, call.from_module, call.from_function, call.from_arity},
-        {:function, to_module, call.to_function, call.to_arity},
-        :calls
-      )
-    end)
+    Store.add_edges(CallEdges.build(calls))
 
     # Store import relationships
     Enum.each(Map.get(analysis, :imports, []), fn import ->
@@ -6070,7 +6069,7 @@ defmodule Ragex.MCP.Handlers.Tools do
   end
 
   defp format_summary_report(stats, "json") do
-    {:ok, Jason.encode!(stats, pretty: true)}
+    {:ok, Ragex.JSON.encode!(stats, pretty: true)}
   end
 
   defp format_summary_report(stats, "markdown") do
@@ -6119,7 +6118,7 @@ defmodule Ragex.MCP.Handlers.Tools do
   end
 
   defp format_detailed_report(stats, files, "json") do
-    {:ok, Jason.encode!(%{summary: stats, files: files}, pretty: true)}
+    {:ok, Ragex.JSON.encode!(%{summary: stats, files: files}, pretty: true)}
   end
 
   defp format_detailed_report(stats, files, format) do
@@ -6147,7 +6146,7 @@ defmodule Ragex.MCP.Handlers.Tools do
   end
 
   defp format_language_report(by_lang, "json") do
-    {:ok, Jason.encode!(by_lang, pretty: true)}
+    {:ok, Ragex.JSON.encode!(by_lang, pretty: true)}
   end
 
   defp format_language_report(by_lang, "markdown") do
@@ -6191,7 +6190,7 @@ defmodule Ragex.MCP.Handlers.Tools do
       metrics: stats
     }
 
-    {:ok, Jason.encode!(trend_data, pretty: true)}
+    {:ok, Ragex.JSON.encode!(trend_data, pretty: true)}
   end
 
   defp format_trends_report(stats, format) do

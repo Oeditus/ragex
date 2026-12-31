@@ -240,7 +240,7 @@ defmodule Ragex.Editor.Report do
         json_data
       end
 
-    case Jason.encode(json_data, pretty: true) do
+    case Ragex.JSON.encode(json_data, pretty: true) do
       {:ok, json} -> {:ok, json}
       {:error, reason} -> {:error, "Failed to encode JSON: #{inspect(reason)}"}
     end

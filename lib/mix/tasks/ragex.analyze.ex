@@ -892,7 +892,7 @@ defmodule Mix.Tasks.Ragex.Analyze do
 
   # Format as JSON
   defp format_json(report) do
-    Jason.encode!(report, pretty: true)
+    Ragex.JSON.encode!(report, pretty: true)
   end
 
   # Format as Markdown
@@ -1285,7 +1285,7 @@ defmodule Mix.Tasks.Ragex.Analyze do
       apply(Ragex.CLI.Output, :format_analysis_report, [report])
     else
       # Fallback simple text format when CLI modules not available
-      Jason.encode!(report, pretty: true)
+      Ragex.JSON.encode!(report, pretty: true)
     end
   end
 

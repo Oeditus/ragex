@@ -608,7 +608,7 @@ defmodule Ragex.Agent.Memory do
         type: "function",
         function: %{
           name: tc.name,
-          arguments: Jason.encode!(tc.arguments)
+          arguments: Ragex.JSON.encode!(tc.arguments)
         }
       }
     end)

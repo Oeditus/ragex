@@ -248,6 +248,12 @@ defmodule Ragex.Graph.Store do
   end
 
   @doc """
+  Builds deduplicated `:calls` edge tuples carrying sorted `call_lines` metadata.
+  """
+  @spec build_call_edges([map()]) :: [{tuple(), tuple(), :calls, keyword()}]
+  defdelegate build_call_edges(calls), to: Ragex.Graph.CallEdges, as: :build
+
+  @doc """
   Gets all outgoing edges from a node of a specific type.
   """
   @spec get_outgoing_edges(term(), atom()) :: [map()]
