@@ -309,5 +309,18 @@ defmodule Ragex.Analyzers.DartMetastaticTest do
         assert Formatter.available?("lib/sample.dart")
       end
     end
+
+    @tag :dart
+    test "parses cascaded index expressions without stack overflow (Metastatic 0.48.2)" do
+      if Languages.available?(:dart) do
+        source = """
+        void fill(List<int> xs) {
+          xs..[0] = 1..[1] = 2;
+        }
+        """
+
+        assert {:ok, %Document{language: :dart}} = LanguageSupport.parse_document(source, :dart)
+      end
+    end
   end
 end

@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.52.0] - 2026-12-31
+
+### Changed
+
+- **Aligned Ragex with `metastatic` 0.49.0** (bumping the `:metastatic` floor
+  from `~> 0.48.1` to `~> 0.49.0` in `mix.exs`, `mix.lock`, and `mix.hex.lock`):
+  - Updated `find_metaast_pattern` in `Ragex.MCP.Handlers.Tools` to map the
+    consolidated 0.49.0 canonical MetaAST metadata keys (`:async_operation`,
+    `:early_return`, `:spread`, `:yield`, `:match_arm`, `:container`,
+    `:literal`, `:list`, `:string_interpolation`).
+  - Added `:impl` and `:union` container type feature extraction in
+    `Ragex.Retrieval.MetaASTRanker`.
+  - Documented Metastatic 0.49's 52-type MetaAST consolidation in
+    `Ragex.LanguageSupport` and added contract/regression tests for JS, Ruby,
+    Agda, and Dart (including the 0.48.2 Dart cascaded index expression fix).
+
 ## [0.51.2] - 2026-12-31
 
 ### Fixed

@@ -419,6 +419,8 @@ defmodule Ragex.Retrieval.MetaASTRanker do
         :app -> ["application", "otp", "lifecycle"]
         :fsm -> ["state_machine", "fsm", "transitions"]
         :struct -> ["struct", "data"]
+        :union -> ["union", "data"]
+        :impl -> ["impl", "implementation"]
         :enum -> ["enum", "enumeration"]
         :proof -> ["proof", "formal_verification"]
         _ -> []

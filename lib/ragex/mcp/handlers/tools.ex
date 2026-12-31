@@ -5370,11 +5370,20 @@ defmodule Ragex.MCP.Handlers.Tools do
           meta_key =
             case tag_atom do
               :collection_op -> :op_type
+              :async_operation -> :op_type
               :loop -> :loop_type
               :binary_op -> :operator
               :unary_op -> :operator
               :comparison -> :operator
               :logical -> :operator
+              :early_return -> :kind
+              :spread -> :kind
+              :yield -> :kind
+              :match_arm -> :clause_type
+              :container -> :container_type
+              :literal -> :subtype
+              :list -> :collection_kind
+              :string_interpolation -> :style
               _ -> :type
             end
 

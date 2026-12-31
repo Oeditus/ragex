@@ -315,7 +315,8 @@ defmodule Ragex.Analyzers.MetaASTExtractorTest do
       ast =
         {:container, [container_type: :module, name: "Data.Nat", language: :agda],
          [
-           {:import, [module: "Agda.Primitive", open: true], []},
+           {:import,
+            [source: "Agda.Primitive", import_type: :import, open: true, language: :agda], []},
            {:function_def, [name: "add", params: [{:param, [], "x"}, {:param, [], "y"}]],
             [
               {:function_call, [name: "plus"], [{:variable, [], "x"}, {:variable, [], "y"}]}

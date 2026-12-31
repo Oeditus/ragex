@@ -12,7 +12,7 @@ defmodule Ragex.MixProject do
   use Mix.Project
 
   @app :ragex
-  @version "0.51.2"
+  @version "0.52.0"
   @source_url "https://github.com/Oeditus/ragex"
 
   def project do
@@ -147,35 +147,40 @@ defmodule Ragex.MixProject do
       # so `LOCAL_METASTATIC=1` can point it at the sibling checkout during
       # development.
       #
-      # 0.48.1 is the floor: it ships the Dart language adapter
-      # (`Metastatic.Adapters.Dart`, `package:analyzer` subprocess bridge +
-      # `package:dart_style` unparser with Flutter widget classification in
-      # `Metastatic.Adapters.Dart.Flutter`) and serialises concurrent
-      # first-time Cure compiler loading; 0.48.0 aligned `Metastatic.Adapters.Cure`
-      # (ToMeta and FromMeta) with Cure v0.37-v0.40 (fenced/line `:doc_comment`
-      # nodes, `const`/`local const`, `termination_by`/`decreasing_by`, `obtain`,
-      # `conv lhs/rhs`, `induction ... generalizing`, stacked decorators,
-      # graded/implicit parameters, `public use`, `opaque type`, `let..in`,
-      # operator placeholder lambdas, destructuring parameters, and lossless
-      # `:computed_use` distillation).
+      # 0.49.0 is the floor: it consolidates redundant M2 node types across
+      # adapters into 52 canonical MetaAST types (`:collection` -> `:list` with
+      # `collection_kind: :init_list`, `:return` -> `:early_return`,
+      # `:try_catch` -> `:exception_handling`, `:rescue_clause` -> `:match_arm`
+      # with `clause_type: :catch`, JS `:template_string` ->
+      # `:string_interpolation`), promotes `:language_specific` constructs
+      # (Agda `infix_decl` -> `:fixity` and normalized `:import` `source:`,
+      # C++ `LabelStmt` -> `:labeled`, Python `Await` -> `:async_operation`,
+      # Ruby `yield` -> `:yield` and `splat`/`kwsplat` -> `:spread`), aligns
+      # `Metastatic.AST` typespecs/validators (`:wildcard`, `:impl`, `:union`,
+      # multi-arg `:yield`, Agda `:fixity`), and fixes Dart cascaded index
+      # expressions (0.48.2).
       #
-      # Earlier floors folded into this one: 0.47.0 added the first-class C++
-      # adapter (`Metastatic.Adapters.Cpp`, libclang subprocess bridge +
-      # in-process `FromMeta` unparser) and extended `Elixir.FromMeta`; 0.46.0
-      # relicensed Metastatic to MIT; 0.45.0 standardized all adapters around
-      # `Metastatic.Adapter.available?/1` and `@behaviour Metastatic.Adapter.Bridge`,
-      # completed `Erlang.FromMeta` and `Erlang.unparse/1` for full Erlang forms
-      # (unlocking `Ragex.Editor.Refactor` for `.erl` files), moved JS/TS
-      # `:function_call` callees out of `children` into `:callee` metadata and
-      # normalized JS/TS arrays/objects to `:list`/`:map`; 0.44.0 sharpened the
-      # Ruby provider (`:receiver` metadata, `FromMeta` clauses); 0.43.0 added
-      # Go, JS/TS M2 conformance, Python, LFE and Haskell; 0.43.2 added Cure.
+      # Earlier floors folded into this one: 0.48.0/0.48.1 shipped the Dart
+      # language adapter (`Metastatic.Adapters.Dart` + Flutter widget
+      # classification), serialized concurrent first-time Cure compiler
+      # loading, and aligned `Metastatic.Adapters.Cure` with Cure v0.37-v0.40;
+      # 0.47.0 added the first-class C++ adapter (`Metastatic.Adapters.Cpp`,
+      # libclang subprocess bridge + in-process `FromMeta` unparser) and
+      # extended `Elixir.FromMeta`; 0.46.0 relicensed Metastatic to MIT;
+      # 0.45.0 standardized all adapters around `Metastatic.Adapter.available?/1`
+      # and `@behaviour Metastatic.Adapter.Bridge`, completed `Erlang.FromMeta`
+      # and `Erlang.unparse/1` for full Erlang forms (unlocking
+      # `Ragex.Editor.Refactor` for `.erl` files), moved JS/TS `:function_call`
+      # callees out of `children` into `:callee` metadata and normalized JS/TS
+      # arrays/objects to `:list`/`:map`; 0.44.0 sharpened the Ruby provider
+      # (`:receiver` metadata, `FromMeta` clauses); 0.43.0 added Go, JS/TS M2
+      # conformance, Python, LFE and Haskell; 0.43.2 added Cure.
       case {hex_profile?(), System.get_env("LOCAL_METASTATIC")} do
         {false, value} when not is_nil(value) ->
           {:metastatic, path: "../metastatic", override: true}
 
         _ ->
-          {:metastatic, "~> 0.48.1"}
+          {:metastatic, "~> 0.49.0"}
       end,
       # LFE toolchain (`lfe_scan`, `lfe_io`, `lfe_comp`), which is *not* part
       # of OTP. `Metastatic.Adapters.Lfe` reaches it in-process and degrades to

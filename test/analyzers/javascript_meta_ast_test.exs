@@ -269,6 +269,38 @@ defmodule Ragex.Analyzers.JavaScriptMetaASTTest do
     end
   end
 
+  describe "Metastatic 0.49 MetaAST consolidation" do
+    test "return emits canonical :early_return with kind: :return" do
+      {:ok, ast} = parse_meta("function f(x) { return x; }")
+
+      assert [{:early_return, meta, [_value]} | _] = collect_nodes(ast, :early_return)
+      assert Keyword.get(meta, :kind) == :return
+      assert collect_nodes(ast, :return) == []
+    end
+
+    test "try/catch emits canonical :exception_handling and :match_arm catch clauses" do
+      {:ok, ast} = parse_meta("try { work(); } catch (e) { handle(e); }")
+
+      assert match?([_ | _], collect_nodes(ast, :exception_handling))
+      assert collect_nodes(ast, :try_catch) == []
+      assert collect_nodes(ast, :rescue_clause) == []
+
+      assert Enum.any?(collect_nodes(ast, :match_arm), fn {:match_arm, meta, _} ->
+               Keyword.get(meta, :clause_type) == :catch
+             end)
+    end
+
+    test "template strings emit canonical :string_interpolation nodes" do
+      {:ok, ast} = parse_meta("const msg = `hello ${name}!`;")
+
+      assert [{:string_interpolation, meta, [_expr]} | _] =
+               collect_nodes(ast, :string_interpolation)
+
+      assert Keyword.get(meta, :style) == :template_string
+      assert is_list(Keyword.get(meta, :quasis))
+    end
+  end
+
   describe "LanguageSupport integration" do
     test "get_adapter(:javascript) returns JS adapter" do
       assert {:ok, Metastatic.Adapters.JavaScript} =

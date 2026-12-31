@@ -82,6 +82,13 @@ defmodule Ragex.LanguageSupport do
   (via `Metastatic.Adapters.Dart.Flutter`), and `Refactor.MetaAST` renames Dart
   functions, methods, classes, constructors, superclasses, and type annotations.
 
+  Metastatic 0.49 consolidates the canonical MetaAST to 52 node types across all
+  adapters (merging `:collection`, `:return`, `:try_catch`, `:rescue_clause`, and
+  JS `:template_string` literals into `:list`, `:early_return`,
+  `:exception_handling`, `:match_arm`, and `:string_interpolation`, and promoting
+  Agda fixity/imports, C++ labels, Python `await`, and Ruby `yield`/splats out of
+  `:language_specific`).
+
   ## Usage
 
       alias Ragex.LanguageSupport

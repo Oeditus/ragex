@@ -138,12 +138,29 @@ defmodule Ragex.Analyzers.RubyMetastaticTest do
     end
   end
 
-  describe "keyword splats" do
-    test "hold transformed children rather than a raw M1 map" do
-      # The previous shape stored the raw M1 node, which made the payload
-      # opaque to analyzers and crashed JSON encoding on the way back out.
+  describe "keyword splats and Metastatic 0.49 promoted constructs" do
+    test "splats and keyword splats emit canonical :spread nodes and round-trip" do
+      {:ok, ast} = Ruby.parse("foo(*args, **o)")
+      assert {:ok, {:function_call, _meta, [splat_node, kwsplat_node]}, _} = Ruby.to_meta(ast)
+
+      assert {:spread, splat_meta, _} = splat_node
+      assert Keyword.get(splat_meta, :kind) == :splat
+
+      assert {:map, _map_meta, [{:spread, kwsplat_meta, _}]} = kwsplat_node
+      assert Keyword.get(kwsplat_meta, :kind) == :kwsplat
+
       assert {:ok, out} = round_trip("foo(**o)")
       assert out =~ "**o"
+    end
+
+    test "yield emits canonical :yield node and round-trips" do
+      {:ok, ast} = Ruby.parse("yield(a, b)")
+      assert {:ok, {:yield, meta, args}, _} = Ruby.to_meta(ast)
+      assert Keyword.get(meta, :kind) == :yield
+      assert length(args) == 2
+
+      assert {:ok, out} = round_trip("yield(a, b)")
+      assert out =~ "yield"
     end
   end
 
