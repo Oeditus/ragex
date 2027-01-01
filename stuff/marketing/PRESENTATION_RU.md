@@ -539,4 +539,4 @@ Ragex — это попытка сделать анализ кода менее 
 **Статус**: Production-ready (фазы 1-5, 8 завершены)  
 **Язык**: Elixir 1.19+  
 **Зависимости**: Erlang/OTP 27+, Python 3.x (опционально), Node.js (опционально)  
-**Репозиторий**: https://github.com/am-kantox/ragex (или где там он у вас)
+**Репозиторий**: https://github.com/Oeditus/ragex (или где там он у вас)

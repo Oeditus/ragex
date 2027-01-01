@@ -30,7 +30,7 @@ This document provides a comprehensive, step-by-step implementation plan for int
 2. [Phase 1: AI Provider Abstraction Layer](#phase-1-ai-provider-abstraction-layer)
 3. [Phase 2: Metastatic Integration](#phase-2-metastatic-integration)
 4. [Phase 3: RAG Pipeline](#phase-3-rag-pipeline)
-5. [Phase 4: MetaAST-Enhanced Retrieval](#phase-4-metaast-enhanced-retrieval)
+5. [Phase 4: MetaAST-Enhanced Retrieval](#phase-4-metaast-enhanced-retrieval-optional)
 6. [Testing Plan](#testing-plan)
 7. [Deployment Checklist](#deployment-checklist)
 8. [Rollback Strategy](#rollback-strategy)
