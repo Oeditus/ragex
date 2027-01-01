@@ -52,7 +52,17 @@ defmodule Ragex.Analysis.MetaCredoBridge do
   def run_checks(%SourceFile{} = source_file, checks) when is_list(checks) do
     Enum.flat_map(checks, fn {check_module, params} ->
       try do
-        check_module.run(source_file, params)
+        case check_module.run(source_file, params) do
+          issues when is_list(issues) ->
+            issues
+
+          other ->
+            Logger.warning(
+              "MetaCredo check #{inspect(check_module)} returned non-list on #{source_file.filename}: #{inspect(other)}"
+            )
+
+            []
+        end
       rescue
         e ->
           Logger.warning(

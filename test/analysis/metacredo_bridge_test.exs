@@ -59,4 +59,16 @@ defmodule Ragex.Analysis.MetaCredoBridgeTest do
       assert String.valid?(source_file.source)
     end
   end
+
+  describe "run_checks/2 defensive handling" do
+    defmodule NilReturningCheck do
+      @spec run(MetaCredo.SourceFile.t(), keyword()) :: nil
+      def run(_source_file, _params), do: nil
+    end
+
+    test "ignores checks that return non-list values instead of crashing" do
+      assert {:ok, source_file} = MetaCredoBridge.parse_source_file("y\n", "outside.ex", :elixir)
+      assert [] = MetaCredoBridge.run_checks(source_file, [{NilReturningCheck, []}])
+    end
+  end
 end

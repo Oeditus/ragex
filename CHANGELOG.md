@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.52.1] - 2027-01-01
+
+### Fixed
+
+- **Defensive handling of non-list returns in `Ragex.Analysis.MetaCredoBridge.run_checks/2`.**
+  Logs a warning and returns `[]` when a MetaCredo check returns a non-list
+  value (such as `nil`) instead of crashing `Enum.flat_map/2`.
+- **DLLB graph test value unwrapping.** Updated `Ragex.Store.Backend.DllbGraphTest`
+  assertions to use `Dllb.MetaAST.unwrap_value/1` instead of matching raw
+  `%{"String" => ...}` maps.
+
 ## [0.52.0] - 2026-12-31
 
 ### Changed

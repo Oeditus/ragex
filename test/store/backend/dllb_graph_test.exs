@@ -372,7 +372,7 @@ defmodule Ragex.Store.Backend.DllbGraphTest do
     assert {:ok, %Dllb.Result.Rows{count: 1, data: [fts_row]}} =
              DllbAdapter.query(Dllb.Query.search("ast_node", "source_text", "billing", limit: 5))
 
-    assert fts_row["name"] == %{"String" => "charge"}
+    assert Dllb.MetaAST.unwrap_value(fts_row["name"]) == "charge"
 
     # Dependency & impact analysis tools backed by DLLB
     assert {:ok, _} = Tools.call_tool("analyze_dependencies", %{})
@@ -480,8 +480,8 @@ defmodule Ragex.Store.Backend.DllbGraphTest do
              DllbBackend.query(Dllb.Query.graph_edges("calls"))
 
     refute Enum.any?(call_rows, fn row ->
-             match?(%{"String" => "_function_" <> _}, row["src"]) or
-               match?(%{"String" => "_function_" <> _}, row["dst"])
+             match?("_function_" <> _, Dllb.MetaAST.unwrap_value(row["src"])) or
+               match?("_function_" <> _, Dllb.MetaAST.unwrap_value(row["dst"]))
            end)
 
     assert {:ok, mcp_stats} = Tools.call_tool("graph_stats", %{})
